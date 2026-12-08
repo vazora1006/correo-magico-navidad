@@ -1,105 +1,77 @@
-# Correo Mágico de Navidad — MVP v2
+# Correo Mágico de Navidad — MVP v3
 
-Segunda revisión de la demostración visual para consultar el recorrido de cartas navideñas.
+Prototipo visual y funcional local con dos áreas: seguimiento público mediante QR y panel de administración para registrar cartas y programar sus etapas.
 
-## Incluye
+## Qué incluye esta versión
 
-- Página adaptable a celulares y escritorio.
-- Nieve decorativa con respeto a `prefers-reduced-motion`.
-- Espacio de marca con logo reemplazable.
-- Cinco estados con mensaje y fecha de actualización independientes.
-- Validación del formato del identificador recibido por URL.
-- Avisos visibles que identifican los datos como demostración.
-- HTML, CSS y JavaScript separados.
+- Conserva la identidad visual, el logo y la página de seguimiento del MVP anterior.
+- Panel administrativo en `admin.html`.
+- Registro de cartas con fechas individuales para lectura, viaje y entrega.
+- La recepción se asigna automáticamente al día del registro.
+- Generación, descarga e impresión de un QR individual.
+- Seguimiento que calcula el estado según la fecha actual.
+- Búsqueda y desactivación de registros de prueba.
+- Diseño adaptable a celulares y escritorio.
+
+## Importante: todavía es un prototipo local
+
+Los registros se guardan en `localStorage`, es decir, únicamente en el navegador y dispositivo donde se crean. Por eso, un QR escaneado desde otro celular todavía no podrá consultar esa carta. Tampoco existe autenticación real: `admin.html` no debe publicarse como panel privado ni utilizarse con datos de clientes.
+
+La siguiente etapa será integrar Firebase Authentication y Cloud Firestore, configurar reglas de seguridad y mover los datos a una base de datos compartida. Entonces los QR funcionarán desde cualquier dispositivo y el panel quedará protegido para el administrador.
 
 ## Estructura
 
 ```text
 correo-magico-navidad/
-├── index.html
+├── index.html          # Seguimiento público por token QR
+├── admin.html          # Panel de administración de prueba
 ├── css/
-│   └── styles.css
+│   ├── styles.css      # Estilos originales conservados
+│   └── admin.css       # Estilos del administrador
 ├── js/
-│   └── app.js
+│   ├── app.js          # Consulta local del seguimiento
+│   └── admin.js        # Registro, calendario y QR
 ├── assets/
 │   ├── images/
 │   ├── icons/
-│   └── logo/
-│       └── logo.svg
-├── README.md
-└── .gitignore
+│   └── logo/logo.svg
+└── README.md
 ```
 
-## Ejecutar localmente
+## Probar en la computadora
 
-Abre la carpeta en Visual Studio Code y ejecuta `index.html` con Live Server, o abre el archivo directamente en un navegador.
+1. Abre la carpeta en Visual Studio Code.
+2. Ejecuta `index.html` y `admin.html` con Live Server.
+3. Entra a `admin.html`.
+4. Registra una carta. Las fechas sugeridas son +2, +4 y +7 días, pero puedes cambiarlas.
+5. Pulsa **Registrar y generar QR**.
+6. Abre el enlace del QR en el mismo navegador para consultar el seguimiento.
 
-## Logo del negocio
+El generador QR requiere conexión a internet para cargar QRCode.js desde CDN. Google Fonts también tiene fuentes alternativas locales.
 
-El encabezado carga el archivo:
+## Fechas y estados
 
-```text
-assets/logo/logo.svg
-```
+Cada carta tiene estas etapas en orden: recibida, leída, en camino y entregada. La recepción corresponde al día del registro. El estado visible es la última etapa cuya fecha ya llegó, usando la fecha local de México (`America/Mexico_City`). Las fechas deben ser cronológicas.
 
-Reemplaza ese archivo por el logo del negocio conservando el nombre `logo.svg`. Si el logo está en PNG o WebP, cambia el valor de `src` en el elemento `.brand-logo` de `index.html` por la ruta correspondiente, por ejemplo `assets/logo/logo.png`.
+## Subir cambios a GitHub
 
-El atributo `alt` debe describir el logo. El texto “Correo Mágico” permanece como nombre visible de respaldo de marca.
-
-## Identificador de ejemplo y validación
-
-URL de ejemplo:
-
-```text
-http://127.0.0.1:5500/?carta=CMN-2026-001
-```
-
-El formato aceptado es `CMN-AAAA-NNN` a `CMN-AAAA-NNNNNN`, por ejemplo `CMN-2026-001`.
-
-Si el formato no coincide, la página muestra un aviso y no interpreta el valor como un identificador válido. Si coincide, únicamente lo muestra: **no busca una carta real**. La consulta real se implementará posteriormente con Firebase.
-
-## Configurar datos ficticios
-
-Edita `DEMO_LETTER` y `demoStatuses` en `js/app.js`.
-
-Cada estado incluye su propia propiedad `updatedAt`, por lo que puedes configurar una fecha distinta para cada etapa:
-
-```js
-{
-  title: "¡Tu carta está de viaje!",
-  message: "Tu carta comenzó su viaje.",
-  icon: "❄",
-  label: "Viajando",
-  updatedAt: "10 de diciembre de 2026"
-}
-```
-
-El selector cambia el estado visible y su fecha correspondiente. Los cambios no se guardan.
-
-## Subir a GitHub
-
-Crea un repositorio vacío en GitHub y ejecuta desde la carpeta del proyecto:
+Desde la carpeta del proyecto:
 
 ```bash
-git init
 git add .
-git commit -m "MVP v2 de Correo Mágico de Navidad"
-git branch -M main
-git remote add origin https://github.com/TU-USUARIO/correo-magico-navidad.git
-git push -u origin main
+git commit -m "MVP v3: panel y seguimiento QR"
+git push
 ```
 
-Sustituye `TU-USUARIO` por tu usuario de GitHub. Para publicar como sitio estático, activa GitHub Pages en **Settings → Pages**, usando la rama `main` y la carpeta `/ (root)`.
+No publiques el panel como herramienta privada hasta completar la autenticación y las reglas de Firebase.
 
-## Accesibilidad
+## Seguridad y producción
 
-- Estructura semántica con encabezados y secciones.
-- Texto alternativo para el logo.
-- Mensajes de estado con `aria-live`.
-- Aviso de identificador inválido con `role="alert"`.
-- Controles con etiquetas asociadas y foco visible.
-- Nieve desactivada cuando el sistema solicita movimiento reducido.
+Antes de usarlo con clientes reales:
 
-## Aviso: datos de demostración
-
-Todos los nombres, fechas, mensajes y estados de esta versión son ficticios. La validación del identificador solo comprueba el formato. No hay Firebase, panel administrativo, consulta de datos reales ni persistencia.
+- Integrar Firebase Authentication para permitir solo la cuenta de tu primo.
+- Mover cartas a Cloud Firestore.
+- Usar tokens públicos aleatorios y reglas de lectura limitadas a cada carta.
+- Permitir escrituras únicamente al administrador autenticado.
+- Evitar guardar datos personales de niños que no sean necesarios.
+- Configurar Firebase Hosting o un hosting compatible con HTTPS.

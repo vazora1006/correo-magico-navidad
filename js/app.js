@@ -1,178 +1,76 @@
-/*
- * Correo Mágico de Navidad — lógica del MVP.
- * Todo el contenido de demoLetter y demoStatuses es ficticio.
- * No se consulta ni actualiza una base de datos.
- */
-
-const DEMO_LETTER = {
-  id: "CMN-2026-001",
-  childName: "Sofía",
-  experience: "Una Navidad llena de magia",
-  currentStatus: 0
-};
-
-// La fecha es configurable de forma independiente para cada estado.
-const demoStatuses = [
-  {
-    title: "¡Tu carta ha sido recibida!",
-    message: "¡Qué emoción! Tu carta llegó sana y salva. En el Polo Norte ya sabemos que tienes un mensaje especial para nosotros.",
-    icon: "✉",
-    label: "Carta recibida",
-    updatedAt: "8 de diciembre de 2026"
-  },
-  {
-    title: "¡Estamos preparando tu magia!",
-    message: "Los ayudantes de Santa están organizando cada detalle con mucho cariño. ¡Tu carta está en buenas manos!",
-    icon: "✧",
-    label: "En preparación",
-    updatedAt: "9 de diciembre de 2026"
-  },
-  {
-    title: "¡Tu carta está de viaje!",
-    message: "¡Buenas noticias! Tu carta ha comenzado su viaje desde el Polo Norte. ¡La magia de la Navidad está en camino!",
-    icon: "❄",
-    label: "Viajando",
-    updatedAt: "10 de diciembre de 2026"
-  },
-  {
-    title: "¡Tu carta ha sido entregada!",
-    message: "¡Misión cumplida! Tu carta llegó a su destino. Esperamos que este momento llene tu día de alegría.",
-    icon: "🎁",
-    label: "Entregada",
-    updatedAt: "11 de diciembre de 2026"
-  },
-  {
-    title: "¡Tu carta ha sido leída!",
-    message: "¡Qué momento tan especial! Tu mensaje ya fue leído y guardado con mucho cariño. Gracias por compartir tus deseos.",
-    icon: "♥",
-    label: "Carta leída",
-    updatedAt: "12 de diciembre de 2026"
-  }
+/* Correo Mágico de Navidad — seguimiento público (prototipo local). */
+const STORAGE_KEY = "cmn_demo_cards_v3";
+const stages = [
+  { key: "received", label: "Recibida", title: "¡Tu carta ha sido recibida!", message: "¡Qué emoción! Tu carta llegó al correo mágico. Pronto comenzará una nueva aventura.", icon: "✉" },
+  { key: "read", label: "Leída", title: "¡Santa ya leyó tu carta!", message: "Tu mensaje llegó a las manos correctas. ¡Gracias por compartir tus deseos!", icon: "♥" },
+  { key: "traveling", label: "En camino", title: "¡Tu carta está de viaje!", message: "La magia ya está en movimiento. Tu carta continúa su recorrido especial.", icon: "❄" },
+  { key: "delivered", label: "Entregada", title: "¡Tu carta ha sido entregada!", message: "¡Misión cumplida! Tu carta llegó a su destino. ¡Feliz Navidad!", icon: "🎁" }
 ];
-
-// Formato aceptado: CMN-AÑO-3 a 6 dígitos.
-// Ejemplo válido: CMN-2026-001
-const LETTER_ID_PATTERN = /^CMN-\d{4}-\d{3,6}$/i;
-
-const elements = {
-  childName: document.querySelector("#child-name"),
-  experienceName: document.querySelector("#experience-name"),
-  letterId: document.querySelector("#letter-id"),
-  statusIcon: document.querySelector("#status-icon"),
-  statusTitle: document.querySelector("#status-title"),
-  statusMessage: document.querySelector("#status-message"),
-  updatedDate: document.querySelector("#updated-date"),
-  timeline: document.querySelector("#timeline"),
-  statusSelect: document.querySelector("#status-select"),
-  identifierAlert: document.querySelector("#identifier-alert")
+const el = {
+  name: document.querySelector("#child-name"), experience: document.querySelector("#experience-name"), id: document.querySelector("#letter-id"),
+  icon: document.querySelector("#status-icon"), title: document.querySelector("#status-title"), message: document.querySelector("#status-message"),
+  updated: document.querySelector("#updated-date"), timeline: document.querySelector("#timeline"), alert: document.querySelector("#identifier-alert"),
+  pill: document.querySelector("#mode-pill"), empty: document.querySelector("#not-found-panel"), card: document.querySelector(".tracking-card")
 };
-
-function getValidatedLetterId() {
-  const params = new URLSearchParams(window.location.search);
-  const requestedId = params.get("carta");
-
-  if (requestedId === null || requestedId.trim() === "") {
-    return { value: DEMO_LETTER.id, valid: true, provided: false };
-  }
-
-  const normalizedId = requestedId.trim().toUpperCase();
-  if (!LETTER_ID_PATTERN.test(normalizedId)) {
-    return { value: "Identificador no válido", valid: false, provided: true };
-  }
-
-  return { value: normalizedId, valid: true, provided: true };
+function readCards() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; } }
+function currentStage(card) {
+  const now = new Date();
+  const dates = card.schedule || {};
+  let result = 0;
+  ["received", "read", "traveling", "delivered"].forEach((key, index) => {
+    const date = new Date(`${dates[key]}T00:00:00`);
+    if (dates[key] && now >= date) result = index;
+  });
+  return result;
 }
-
-function renderLetterDetails() {
-  const identifier = getValidatedLetterId();
-
-  elements.childName.textContent = DEMO_LETTER.childName;
-  elements.experienceName.textContent = DEMO_LETTER.experience;
-  elements.letterId.textContent = identifier.value;
-
-  if (!identifier.valid) {
-    elements.identifierAlert.hidden = false;
-    elements.identifierAlert.textContent =
-      "El código incluido en la dirección no tiene un formato válido. Se muestran datos ficticios de demostración; todavía no se realiza una búsqueda de cartas.";
-  } else if (identifier.provided) {
-    elements.identifierAlert.hidden = false;
-    elements.identifierAlert.textContent =
-      "Código con formato válido. Esta versión solo demuestra la interfaz: el código no se ha consultado en una base de datos y los datos que ves son ficticios.";
-  }
+function formatDate(value) {
+  if (!value) return "Pendiente";
+  return new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(`${value}T12:00:00`));
 }
-
-function renderTimeline(currentIndex) {
-  elements.timeline.replaceChildren();
-
-  demoStatuses.forEach((status, index) => {
-    const item = document.createElement("li");
-    item.className = "timeline-item";
-
-    if (index < currentIndex) item.classList.add("completed");
-    if (index === currentIndex) item.classList.add("current");
-
-    const node = document.createElement("span");
-    node.className = "timeline-node";
-    node.setAttribute("aria-hidden", "true");
-    node.textContent = index < currentIndex ? "✓" : status.icon;
-
-    const label = document.createElement("span");
-    label.className = "timeline-label";
-    label.textContent = status.label;
-
-    item.append(node, label);
-    elements.timeline.append(item);
+function renderTimeline(index, card) {
+  el.timeline.replaceChildren();
+  stages.forEach((stage, i) => {
+    const li = document.createElement("li"); li.className = "timeline-item";
+    if (i < index) li.classList.add("completed");
+    if (i === index) li.classList.add("current");
+    const node = document.createElement("span"); node.className = "timeline-node"; node.setAttribute("aria-hidden", "true"); node.textContent = i < index ? "✓" : stage.icon;
+    const wrap = document.createElement("span"); wrap.className = "timeline-label";
+    const label = document.createElement("span"); label.textContent = stage.label;
+    const date = document.createElement("small"); date.className = "timeline-date"; date.textContent = formatDate(card.schedule[stage.key]);
+    wrap.append(label, date); li.append(node, wrap); el.timeline.append(li);
   });
 }
-
-function updateStatus(statusIndex) {
-  if (!Number.isInteger(statusIndex) || statusIndex < 0 || statusIndex >= demoStatuses.length) {
-    return;
-  }
-
-  const status = demoStatuses[statusIndex];
-
-  elements.statusIcon.textContent = status.icon;
-  elements.statusTitle.textContent = status.title;
-  elements.statusMessage.textContent = status.message;
-  elements.updatedDate.textContent = status.updatedAt;
-
-  renderTimeline(statusIndex);
+function showMissing(message) {
+  el.card.hidden = true; el.empty.hidden = false;
+  document.querySelector("#empty-message").textContent = message;
 }
-
-function createSnowfall() {
-  const snowLayer = document.querySelector(".snow-layer");
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  const fragment = document.createDocumentFragment();
-
-  for (let index = 0; index < 36; index += 1) {
-    const flake = document.createElement("span");
-    flake.className = "snowflake";
-    flake.textContent = Math.random() > 0.5 ? "•" : "✧";
-    flake.style.left = `${Math.random() * 100}%`;
-    flake.style.setProperty("--size", `${5 + Math.random() * 8}px`);
-    flake.style.setProperty("--opacity", `${0.25 + Math.random() * 0.65}`);
-    flake.style.setProperty("--duration", `${9 + Math.random() * 13}s`);
-    flake.style.setProperty("--delay", `${Math.random() * -20}s`);
-    flake.style.setProperty("--drift", `${-35 + Math.random() * 70}px`);
-    fragment.append(flake);
+function init() {
+  const token = new URLSearchParams(location.search).get("token");
+  if (!token || !/^[a-zA-Z0-9-]{20,80}$/.test(token)) {
+    showMissing("Este enlace no contiene un código QR válido. Escanea el código que viene con tu carta.");
+    createSnowfall(); return;
   }
-
-  snowLayer.append(fragment);
-}
-
-function initializeApp() {
-  renderLetterDetails();
+  const card = readCards().find(item => item.token === token && item.active !== false);
+  if (!card) {
+    showMissing("No encontramos esta carta en los datos de prueba de este navegador. Cuando conectemos Firebase, podrás consultarla desde cualquier dispositivo.");
+    createSnowfall(); return;
+  }
+  const index = currentStage(card); const stage = stages[index];
+  el.name.textContent = card.displayName || "amigo";
+  el.experience.textContent = card.reference || "Una Navidad llena de magia";
+  el.id.textContent = card.id;
+  el.icon.textContent = stage.icon; el.title.textContent = stage.title; el.message.textContent = stage.message;
+  el.updated.textContent = formatDate(card.schedule[stage.key]);
+  el.alert.textContent = "Prototipo de prueba: esta carta se consulta desde el almacenamiento local de este navegador.";
+  el.pill.lastChild.textContent = " PROTOTIPO LOCAL";
+  renderTimeline(index, card); el.empty.hidden = true; el.card.hidden = false;
   createSnowfall();
-
-  const initialStatus = DEMO_LETTER.currentStatus;
-  elements.statusSelect.value = String(initialStatus);
-  updateStatus(initialStatus);
-
-  elements.statusSelect.addEventListener("change", (event) => {
-    updateStatus(Number(event.target.value));
-  });
 }
-
-document.addEventListener("DOMContentLoaded", initializeApp);
+function createSnowfall() {
+  const layer = document.querySelector(".snow-layer");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !layer) return;
+  const fragment = document.createDocumentFragment();
+  for (let i = 0; i < 30; i++) { const f = document.createElement("span"); f.className = "snowflake"; f.textContent = Math.random() > .5 ? "•" : "✧"; f.style.left = `${Math.random()*100}%`; f.style.setProperty("--size", `${5+Math.random()*8}px`); f.style.setProperty("--opacity", `${.25+Math.random()*.6}`); f.style.setProperty("--duration", `${9+Math.random()*13}s`); f.style.setProperty("--delay", `${Math.random()*-20}s`); f.style.setProperty("--drift", `${-35+Math.random()*70}px`); fragment.append(f); }
+  layer.append(fragment);
+}
+document.addEventListener("DOMContentLoaded", init);
