@@ -1,868 +1,329 @@
 
-(() => {
-  "use strict";
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103d32">
+  <meta name="description" content="Panel de organización de Correo Mágico de Navidad.">
 
-  const ADMIN_UID = "4gL25ZcoOTQXfjILwlgXWeJjCk12";
-  const DATABASE_PATH = "cartas";
+  <title>Administración | Correo Mágico de Navidad</title>
 
-  let auth;
-  let db;
-  let cards = {};
-  let currentQR = null;
-  let databaseListener = null;
-  let editingToken = null;
-  let eventsBound = false;
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-  const $ = (selector) => document.querySelector(selector);
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 
-  function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    })[char]);
-  }
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/admin.css">
 
-  function localDate(date = new Date()) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
 
-    return `${year}-${month}-${day}`;
-  }
+  <script src="js/firebase.js" defer></script>
 
-  function addDays(days) {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return localDate(date);
-  }
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
 
-  function formatDate(value) {
-    if (!value) return "Sin fecha";
+  <script src="js/admin.js" defer></script>
+</head>
 
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(year, month - 1, day);
+<body class="admin-body">
 
-    return date.toLocaleDateString("es-MX", {
-      day: "numeric",
-      month: "long",
-      year: "numeric"
-    });
-  }
+  <div class="snow-layer" aria-hidden="true"></div>
 
-  function generateToken() {
-    if (crypto.randomUUID) {
-      return crypto.randomUUID();
-    }
+  <header class="site-header admin-header">
+    <a class="brand" href="index.html">
+      <img class="brand-logo" src="assets/logo/logo.svg" alt="">
 
-    const bytes = new Uint8Array(24);
-    crypto.getRandomValues(bytes);
+      <span class="brand-copy">
+        <strong>Correo Mágico</strong>
+        <small>DE NAVIDAD</small>
+      </span>
+    </a>
 
-    return Array.from(bytes)
-      .map(byte => byte.toString(16).padStart(2, "0"))
-      .join("");
-  }
+    <span class="header-note">
+      Administración del correo mágico
+    </span>
+  </header>
 
-  function currentStage(card) {
-    const today = localDate();
-    const schedule = card.schedule || {};
+  <main class="admin-shell">
 
-    if (schedule.delivered && today >= schedule.delivered) {
-      return "delivered";
-    }
+    <section class="admin-welcome">
+      <p class="eyebrow">CENTRO DE OPERACIONES</p>
 
-    if (schedule.travel && today >= schedule.travel) {
-      return "traveling";
-    }
+      <h1>
+        Panel de <em>administración</em>
+      </h1>
 
-    if (schedule.read && today >= schedule.read) {
-      return "read";
-    }
+      <p>
+        Organiza las cartas y programa cada etapa de su recorrido.
+      </p>
+    </section>
 
-    return "received";
-  }
+    <div class="prototype-warning" role="status">
+      <strong>Conexión en configuración:</strong>
+      el panel se está preparando para trabajar con Firebase.
+    </div>
 
-  const stages = {
-    received: "Recibida",
-    read: "Leída",
-    traveling: "En camino",
-    delivered: "Entregada"
-  };
+    <!-- RESUMEN -->
+    <section class="stats-grid" aria-label="Resumen de cartas">
 
-  function setFeedback(message, error = false) {
-    const feedback = $("#form-feedback");
+      <article class="stat-card">
+        <span>Total de cartas</span>
+        <strong id="total-count">0</strong>
+      </article>
 
-    if (!feedback) return;
+      <article class="stat-card">
+        <span>Recibidas</span>
+        <strong id="received-count">0</strong>
+      </article>
 
-    feedback.textContent = message;
-    feedback.classList.toggle("error", error);
-  }
+      <article class="stat-card">
+        <span>En camino</span>
+        <strong id="traveling-count">0</strong>
+      </article>
 
-  function initializeDates() {
-    $("#read-date").value = addDays(2);
-    $("#travel-date").value = addDays(4);
-    $("#delivered-date").value = addDays(7);
+      <article class="stat-card">
+        <span>Entregadas</span>
+        <strong id="delivered-count">0</strong>
+      </article>
 
-    $("#read-date").min = localDate();
-    $("#travel-date").min = localDate();
-    $("#delivered-date").min = localDate();
-  }
+    </section>
 
-  function validateDates(readDate, travelDate, deliveredDate) {
-    if (!readDate || !travelDate || !deliveredDate) {
-      setFeedback("Completa todas las fechas.", true);
-      return false;
-    }
+    <!-- REGISTRO Y EDICIÓN -->
+    <section class="admin-panel" aria-labelledby="form-title">
 
-    if (!(readDate <= travelDate && travelDate <= deliveredDate)) {
-      setFeedback(
-        "Las fechas deben seguir este orden: lectura, viaje y entrega.",
-        true
-      );
-
-      return false;
-    }
-
-    return true;
-  }
-
-  function getFormData() {
-    return {
-      reference: $("#reference").value.trim(),
-      displayName: $("#display-name").value.trim(),
-      readDate: $("#read-date").value,
-      travelDate: $("#travel-date").value,
-      deliveredDate: $("#delivered-date").value
-    };
-  }
-
-  // --------------------------------------------------
-  // ACCESO ADMINISTRATIVO
-  // --------------------------------------------------
-
-  function createLoginPanel() {
-    const shell = $(".admin-shell");
-
-    const panel = document.createElement("section");
-    panel.id = "firebase-login";
-    panel.className = "admin-panel";
-
-    panel.innerHTML = `
       <div class="panel-heading">
         <div>
-          <span class="mini-label">ACCESO PRIVADO</span>
-          <h2>Iniciar sesión</h2>
-          <p>Ingresa con la cuenta autorizada para administrar las cartas.</p>
+          <span class="mini-label" id="form-mode-label">NUEVO REGISTRO</span>
+
+          <h2 id="form-title">
+            Registrar una carta
+          </h2>
+
+          <p id="form-description">
+            La recepción comienza automáticamente hoy.
+            Programa las siguientes etapas.
+          </p>
         </div>
       </div>
 
-      <form id="login-form" class="card-form">
-        <label class="full-field">
-          Correo electrónico
+      <form id="card-form" class="card-form">
+
+        <label>
+          Referencia de la carta
+          <span>(opcional)</span>
+
           <input
-            id="login-email"
-            type="email"
-            autocomplete="username"
-            placeholder="Correo de administrador"
-            required
+            id="reference"
+            name="reference"
+            maxlength="60"
+            placeholder="Ej. Carta de Navidad #1"
           >
         </label>
 
-        <label class="full-field">
-          Contraseña
+        <label>
+          Nombre para el saludo
+          <span>(opcional)</span>
+
           <input
-            id="login-password"
-            type="password"
-            autocomplete="current-password"
-            placeholder="Tu contraseña"
-            required
+            id="display-name"
+            name="displayName"
+            maxlength="30"
+            placeholder="Ej. Sofía"
           >
+        </label>
+
+        <div class="form-divider">
+          <span>CALENDARIO INDIVIDUAL</span>
+          <small>La fecha de recepción se asigna al registrar.</small>
+        </div>
+
+        <label>
+          Fecha de lectura
+          <input id="read-date" type="date" required>
+        </label>
+
+        <label>
+          Fecha de salida / viaje
+          <input id="travel-date" type="date" required>
+        </label>
+
+        <label class="full-field">
+          Fecha de entrega
+          <input id="delivered-date" type="date" required>
         </label>
 
         <div class="form-actions full-field">
-          <button class="primary-button" type="submit">
-            Iniciar sesión
+
+          <button
+            class="primary-button"
+            id="register-button"
+            type="submit"
+          >
+            ＋ Registrar y generar QR
           </button>
+
+          <button
+            class="primary-button"
+            id="save-changes-button"
+            type="button"
+            hidden
+          >
+            Guardar cambios
+          </button>
+
+          <button
+            class="secondary-button"
+            type="button"
+            id="cancel-edit-button"
+            hidden
+          >
+            Cancelar edición
+          </button>
+
+          <button
+            class="secondary-button"
+            type="reset"
+            id="reset-form"
+          >
+            Limpiar
+          </button>
+
         </div>
+
       </form>
 
-      <p id="login-feedback" class="form-feedback" role="status"></p>
-    `;
+      <p
+        id="form-feedback"
+        class="form-feedback"
+        role="status"
+        aria-live="polite"
+      ></p>
 
-    shell.prepend(panel);
+    </section>
 
-    Array.from(shell.children)
-      .filter(element => element !== panel)
-      .forEach(element => {
-        element.hidden = true;
-      });
+    <!-- LISTADO -->
+    <section class="admin-panel" aria-labelledby="cards-title">
 
-    $("#login-form").addEventListener("submit", login);
-  }
+      <div class="panel-heading list-heading">
 
-  function showProtectedPanel(show) {
-    const panel = $("#firebase-login");
+        <div>
+          <span class="mini-label">REGISTROS</span>
+          <h2 id="cards-title">Cartas registradas</h2>
+        </div>
 
-    panel.hidden = show;
+        <label class="search-label" for="search-cards">
+          Buscar
 
-    Array.from($(".admin-shell").children)
-      .filter(element => element !== panel)
-      .forEach(element => {
-        element.hidden = !show;
-      });
+          <input
+            id="search-cards"
+            type="search"
+            placeholder="Código o referencia"
+          >
+        </label>
 
-    const warning = $(".prototype-warning");
+      </div>
 
-    if (warning) {
-      warning.hidden = true;
-    }
-  }
-
-  function createLogoutButton() {
-    if ($("#logout-button")) return;
-
-    const button = document.createElement("button");
-
-    button.id = "logout-button";
-    button.type = "button";
-    button.className = "secondary-button";
-    button.textContent = "Cerrar sesión";
-    button.style.marginLeft = "12px";
-
-    button.addEventListener("click", async () => {
-      try {
-        await auth.signOut();
-      } catch (error) {
-        alert("No se pudo cerrar la sesión.");
-        console.error(error);
-      }
-    });
-
-    $(".admin-header").appendChild(button);
-  }
-
-  async function login(event) {
-    event.preventDefault();
-
-    const email = $("#login-email").value.trim();
-    const password = $("#login-password").value;
-    const feedback = $("#login-feedback");
-    const button = $("#login-form button[type='submit']");
-
-    feedback.textContent = "Verificando acceso...";
-    button.disabled = true;
-
-    try {
-      const result = await auth.signInWithEmailAndPassword(
-        email,
-        password
-      );
-
-      if (result.user.uid !== ADMIN_UID) {
-        await auth.signOut();
-        feedback.textContent = "Esta cuenta no tiene autorización.";
-      }
-    } catch (error) {
-      console.error(error);
-      feedback.textContent = "No se pudo iniciar sesión. Revisa tus datos.";
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  // --------------------------------------------------
-  // REGISTRO DE CARTAS
-  // --------------------------------------------------
-
-  function getNextCardId() {
-    const year = new Date().getFullYear();
-    let highest = 0;
-
-    Object.values(cards).forEach(card => {
-      const match = String(card.id || "").match(
-        new RegExp(`^CMN-${year}-(\\d+)$`)
-      );
-
-      if (match) {
-        highest = Math.max(highest, Number(match[1]));
-      }
-    });
-
-    return `CMN-${year}-${String(highest + 1).padStart(3, "0")}`;
-  }
-
-  async function registerCard(event) {
-    event.preventDefault();
-
-    if (editingToken) return;
-
-    const data = getFormData();
-
-    if (!validateDates(
-      data.readDate,
-      data.travelDate,
-      data.deliveredDate
-    )) {
-      return;
-    }
-
-    const button = $("#register-button");
-    button.disabled = true;
-
-    setFeedback("Registrando carta...");
-
-    try {
-      const token = generateToken();
-      const id = getNextCardId();
-
-      const card = {
-        id,
-        token,
-        reference: data.reference,
-        displayName: data.displayName,
-        createdAt: Date.now(),
-
-        schedule: {
-          received: localDate(),
-          read: data.readDate,
-          travel: data.travelDate,
-          delivered: data.deliveredDate
-        },
-
-        active: true
-      };
-
-      await db.ref(`${DATABASE_PATH}/${token}`).set(card);
-
-      $("#card-form").reset();
-      initializeDates();
-
-      setFeedback(`Carta ${id} registrada correctamente.`);
-
-      showQR(card);
-
-    } catch (error) {
-      console.error(error);
-
-      setFeedback(
-        "No se pudo registrar la carta. Intenta nuevamente.",
-        true
-      );
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  // --------------------------------------------------
-  // EDICIÓN DE CARTAS
-  // --------------------------------------------------
-
-  function setEditMode(enabled) {
-    $("#register-button").hidden = enabled;
-    $("#save-changes-button").hidden = !enabled;
-    $("#cancel-edit-button").hidden = !enabled;
-    $("#reset-form").hidden = enabled;
-
-    $("#form-mode-label").textContent = enabled
-      ? "EDITANDO CARTA"
-      : "NUEVO REGISTRO";
-
-    $("#form-title").textContent = enabled
-      ? "Modificar una carta"
-      : "Registrar una carta";
-
-    $("#form-description").textContent = enabled
-      ? "Modifica los datos o adelanta las fechas del recorrido."
-      : "La recepción comienza automáticamente hoy. Programa las siguientes etapas.";
-
-    if (enabled) {
-      $("#read-date").removeAttribute("min");
-      $("#travel-date").removeAttribute("min");
-      $("#delivered-date").removeAttribute("min");
-    } else {
-      initializeDates();
-    }
-  }
-
-  function startEditing(token) {
-    const card = cards[token];
-
-    if (!card) {
-      setFeedback("No se encontró la carta que quieres editar.", true);
-      return;
-    }
-
-    const schedule = card.schedule || {};
-
-    editingToken = token;
-
-    $("#reference").value = card.reference || "";
-    $("#display-name").value = card.displayName || "";
-
-    $("#read-date").value = schedule.read || "";
-    $("#travel-date").value = schedule.travel || "";
-    $("#delivered-date").value = schedule.delivered || "";
-
-    setEditMode(true);
-
-    setFeedback(`Editando la carta ${card.id}.`);
-
-    $("#card-form").scrollIntoView({
-      behavior: "smooth",
-      block: "center"
-    });
-  }
-
-  function cancelEditing() {
-    if (!editingToken) return;
-
-    editingToken = null;
-
-    $("#card-form").reset();
-
-    setEditMode(false);
-
-    setFeedback("Edición cancelada.");
-  }
-
-  async function saveChanges() {
-    if (!editingToken) return;
-
-    const token = editingToken;
-    const card = cards[token];
-
-    if (!card) {
-      setFeedback("No se encontró la carta que quieres guardar.", true);
-      return;
-    }
-
-    const data = getFormData();
-
-    if (!validateDates(
-      data.readDate,
-      data.travelDate,
-      data.deliveredDate
-    )) {
-      return;
-    }
-
-    const button = $("#save-changes-button");
-    button.disabled = true;
-
-    setFeedback("Guardando cambios...");
-
-    try {
-      await db.ref(`${DATABASE_PATH}/${token}`).update({
-        reference: data.reference,
-        displayName: data.displayName,
-
-        schedule: {
-          ...(card.schedule || {}),
-          read: data.readDate,
-          travel: data.travelDate,
-          delivered: data.deliveredDate
-        }
-      });
-
-      const updatedId = card.id;
-
-      editingToken = null;
-
-      $("#card-form").reset();
-      setEditMode(false);
-
-      setFeedback(
-        `¡Cambios guardados correctamente! Carta ${updatedId}.`
-      );
-
-    } catch (error) {
-      console.error(error);
-
-      setFeedback(
-        "No se pudieron guardar los cambios. Intenta nuevamente.",
-        true
-      );
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  // --------------------------------------------------
-  // RESUMEN Y LISTADO
-  // --------------------------------------------------
-
-  function renderStats() {
-    const activeCards = Object.values(cards)
-      .filter(card => card.active !== false);
-
-    const counts = {
-      total: activeCards.length,
-      received: 0,
-      traveling: 0,
-      delivered: 0
-    };
-
-    activeCards.forEach(card => {
-      const stage = currentStage(card);
-
-      if (stage === "received") counts.received++;
-      if (stage === "traveling") counts.traveling++;
-      if (stage === "delivered") counts.delivered++;
-    });
-
-    $("#total-count").textContent = counts.total;
-    $("#received-count").textContent = counts.received;
-    $("#traveling-count").textContent = counts.traveling;
-    $("#delivered-count").textContent = counts.delivered;
-  }
-
-  function renderCards() {
-    const container = $("#cards-list");
-    const search = $("#search-cards").value.trim().toLowerCase();
-
-    const entries = Object.entries(cards)
-      .map(([token, card]) => ({ ...card, token }))
-      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
-      .filter(card => {
-        const searchable = [
-          card.id,
-          card.reference,
-          card.displayName
-        ].join(" ").toLowerCase();
-
-        return searchable.includes(search);
-      });
-
-    if (!entries.length) {
-      container.innerHTML = `
+      <div id="cards-list" class="cards-list">
         <p class="empty-list">
-          ${search ? "No se encontraron cartas." : "Todavía no hay cartas registradas."}
+          Todavía no hay cartas registradas.
         </p>
-      `;
+      </div>
 
-      return;
-    }
+    </section>
 
-    container.innerHTML = entries.map(card => {
-      const inactive = card.active === false;
-      const stage = currentStage(card);
+    <!-- CÓDIGO QR -->
+    <section
+      class="qr-panel"
+      id="qr-panel"
+      hidden
+      aria-labelledby="qr-title"
+    >
 
-      return `
-        <article class="card-item">
-          <div class="card-item-info">
-            <strong>${escapeHTML(card.id)}</strong>
+      <div class="panel-heading">
 
-            <span>
-              ${escapeHTML(card.reference || "Sin referencia")}
-            </span>
+        <div>
+          <span class="mini-label">CÓDIGO INDIVIDUAL</span>
 
-            ${card.displayName
-              ? `<small>Para: ${escapeHTML(card.displayName)}</small>`
-              : ""}
+          <h2 id="qr-title">
+            QR listo para imprimir
+          </h2>
 
-            <small>
-              ${inactive ? "Desactivada" : stages[stage]}
-            </small>
+          <p id="qr-description"></p>
+        </div>
+
+        <button
+          id="close-qr"
+          class="icon-button"
+          type="button"
+          aria-label="Cerrar código QR"
+        >
+          ×
+        </button>
+
+      </div>
+
+      <div class="qr-content">
+
+        <div id="qr-code" class="qr-code"></div>
+
+        <div>
+
+          <p class="qr-help">
+            Este código abre el seguimiento individual de esta carta.
+          </p>
+
+          <a
+            id="qr-link"
+            class="qr-url"
+            href="#"
+            target="_blank"
+            rel="noopener"
+          >
+            Abrir seguimiento
+          </a>
+
+          <div class="qr-actions">
+
+            <button
+              id="download-qr"
+              class="primary-button"
+              type="button"
+            >
+              Descargar QR PNG
+            </button>
+
+            <button
+              id="print-qr"
+              class="secondary-button"
+              type="button"
+            >
+              Imprimir
+            </button>
+
           </div>
 
-          <div class="card-item-actions">
+        </div>
 
-            <button
-              class="secondary-button"
-              type="button"
-              data-action="edit"
-              data-token="${escapeHTML(card.token)}"
-            >
-              Editar
-            </button>
+      </div>
 
-            <button
-              class="secondary-button"
-              type="button"
-              data-action="qr"
-              data-token="${escapeHTML(card.token)}"
-              ${inactive ? "disabled" : ""}
-            >
-              Ver QR
-            </button>
+    </section>
 
-            <button
-              class="secondary-button"
-              type="button"
-              data-action="deactivate"
-              data-token="${escapeHTML(card.token)}"
-              ${inactive ? "disabled" : ""}
-            >
-              ${inactive ? "Desactivada" : "Desactivar"}
-            </button>
+    <footer class="admin-footer">
 
-          </div>
-        </article>
-      `;
-    }).join("");
-  }
+      <a href="index.html">
+        ← Volver a la página de seguimiento
+      </a>
 
-  function render() {
-    renderStats();
-    renderCards();
-  }
+      <span>
+        Correo Mágico de Navidad · Administración
+      </span>
 
-  // --------------------------------------------------
-  // CÓDIGOS QR
-  // --------------------------------------------------
+    </footer>
 
-  function showQR(card) {
-    const panel = $("#qr-panel");
-    const qrContainer = $("#qr-code");
+  </main>
 
-    qrContainer.innerHTML = "";
-
-    const trackingURL = new URL("index.html", window.location.href);
-    trackingURL.searchParams.set("token", card.token);
-
-    $("#qr-description").textContent =
-      `${card.id}${card.displayName ? " · Para " + card.displayName : ""}`;
-
-    const link = $("#qr-link");
-
-    link.href = trackingURL.href;
-    link.textContent = trackingURL.href;
-
-    currentQR = null;
-
-    new QRCode(qrContainer, {
-      text: trackingURL.href,
-      width: 220,
-      height: 220,
-      colorDark: "#103d32",
-      colorLight: "#ffffff",
-      correctLevel: QRCode.CorrectLevel.H
-    });
-
-    panel.hidden = false;
-
-    currentQR = {
-      id: card.id,
-      container: qrContainer
-    };
-
-    panel.scrollIntoView({
-      behavior: "smooth",
-      block: "center"
-    });
-  }
-
-  async function deactivateCard(token) {
-    const card = cards[token];
-
-    if (!card || card.active === false) return;
-
-    const confirmed = confirm(
-      `¿Deseas desactivar la carta ${card.id}? El QR dejará de mostrar su seguimiento.`
-    );
-
-    if (!confirmed) return;
-
-    try {
-      await db.ref(`${DATABASE_PATH}/${token}`).update({
-        active: false
-      });
-
-      if (editingToken === token) {
-        cancelEditing();
-      }
-
-    } catch (error) {
-      console.error(error);
-      alert("No se pudo desactivar la carta.");
-    }
-  }
-
-  function downloadQR() {
-    if (!currentQR) return;
-
-    const canvas = currentQR.container.querySelector("canvas");
-
-    if (!canvas) {
-      alert("El código QR todavía se está generando. Intenta nuevamente.");
-      return;
-    }
-
-    const link = document.createElement("a");
-
-    link.download = `${currentQR.id}-QR.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-  }
-
-  function printQR() {
-    if (!currentQR) return;
-
-    const canvas = currentQR.container.querySelector("canvas");
-
-    if (!canvas) {
-      alert("El código QR todavía se está generando. Intenta nuevamente.");
-      return;
-    }
-
-    const image = canvas.toDataURL("image/png");
-    const printWindow = window.open("", "_blank");
-
-    if (!printWindow) {
-      alert("Permite las ventanas emergentes para imprimir el QR.");
-      return;
-    }
-
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html lang="es">
-      <head>
-        <meta charset="UTF-8">
-        <title>${escapeHTML(currentQR.id)}</title>
-        <style>
-          body {
-            font-family: Arial, sans-serif;
-            text-align: center;
-            padding: 40px;
-          }
-
-          img {
-            width: 260px;
-            height: 260px;
-          }
-        </style>
-      </head>
-      <body>
-        <h2>Correo Mágico de Navidad</h2>
-        <p>${escapeHTML(currentQR.id)}</p>
-        <img src="${image}" alt="Código QR">
-        <p>Escanea para consultar el seguimiento de tu carta.</p>
-      </body>
-      </html>
-    `);
-
-    printWindow.document.close();
-    printWindow.focus();
-
-    printWindow.onload = () => {
-      printWindow.print();
-    };
-  }
-
-  // --------------------------------------------------
-  // FIREBASE Y EVENTOS
-  // --------------------------------------------------
-
-  function listenToDatabase() {
-    const reference = db.ref(DATABASE_PATH);
-
-    if (databaseListener) {
-      reference.off("value", databaseListener);
-    }
-
-    databaseListener = snapshot => {
-      cards = snapshot.val() || {};
-      render();
-    };
-
-    reference.on("value", databaseListener, error => {
-      console.error(error);
-      setFeedback("No se pudo cargar la base de datos.", true);
-    });
-  }
-
-  function bindEvents() {
-    if (eventsBound) return;
-    eventsBound = true;
-
-    $("#card-form").addEventListener("submit", registerCard);
-
-    $("#card-form").addEventListener("reset", () => {
-      setTimeout(() => {
-        if (!editingToken) {
-          initializeDates();
-        }
-      }, 0);
-    });
-
-    $("#search-cards").addEventListener("input", renderCards);
-
-    $("#save-changes-button").addEventListener("click", saveChanges);
-
-    $("#cancel-edit-button").addEventListener("click", cancelEditing);
-
-    $("#cards-list").addEventListener("click", event => {
-      const button = event.target.closest("button[data-action]");
-
-      if (!button) return;
-
-      const token = button.dataset.token;
-      const action = button.dataset.action;
-
-      if (action === "edit") {
-        startEditing(token);
-      }
-
-      if (action === "qr") {
-        const card = cards[token];
-
-        if (card && card.active !== false) {
-          showQR({ ...card, token });
-        }
-      }
-
-      if (action === "deactivate") {
-        deactivateCard(token);
-      }
-    });
-
-    $("#close-qr").addEventListener("click", () => {
-      $("#qr-panel").hidden = true;
-    });
-
-    $("#download-qr").addEventListener("click", downloadQR);
-    $("#print-qr").addEventListener("click", printQR);
-  }
-
-  function initialize() {
-    if (!window.cmFirebase || !window.cmFirebase.auth || !window.cmFirebase.db) {
-      alert("No se pudo cargar Firebase. Revisa la conexión.");
-      return;
-    }
-
-    auth = window.cmFirebase.auth;
-    db = window.cmFirebase.db;
-
-    createLoginPanel();
-    createLogoutButton();
-
-    auth.onAuthStateChanged(user => {
-      if (user && user.uid === ADMIN_UID) {
-        showProtectedPanel(true);
-        initializeDates();
-        bindEvents();
-        listenToDatabase();
-
-      } else {
-        if (user) {
-          auth.signOut();
-        }
-
-        if (databaseListener) {
-          db.ref(DATABASE_PATH).off("value", databaseListener);
-          databaseListener = null;
-        }
-
-        editingToken = null;
-        cards = {};
-
-        showProtectedPanel(false);
-      }
-    });
-  }
-
-  document.addEventListener("DOMContentLoaded", initialize);
-
-})();
+</body>
+</html>
