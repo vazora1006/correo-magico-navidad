@@ -7,24 +7,28 @@
   const stages = [
     {
       id: "received",
+      dateKey: "received",
       title: "Carta recibida",
       message: "Tu carta ha llegado y está esperando su momento especial.",
       icon: "📩"
     },
     {
       id: "read",
+      dateKey: "read",
       title: "Carta leída",
       message: "Tu carta ya fue leída. ¡Su mensaje ha llegado a su destino!",
       icon: "💌"
     },
     {
       id: "traveling",
+      dateKey: "travel",
       title: "En camino",
       message: "Tu carta está recorriendo su camino hacia ti.",
       icon: "🎄"
     },
     {
       id: "delivered",
+      dateKey: "delivered",
       title: "Carta entregada",
       message: "¡Tu carta ha llegado! Esperamos que disfrutes esta sorpresa.",
       icon: "🎁"
@@ -60,9 +64,9 @@
     const today = localDate();
     const schedule = card.schedule || {};
 
-    if (today >= schedule.delivered) return 3;
-    if (today >= schedule.travel) return 2;
-    if (today >= schedule.read) return 1;
+    if (schedule.delivered && today >= schedule.delivered) return 3;
+    if (schedule.travel && today >= schedule.travel) return 2;
+    if (schedule.read && today >= schedule.read) return 1;
 
     return 0;
   }
@@ -89,7 +93,7 @@
       const complete = index <= currentIndex;
       const current = index === currentIndex;
 
-      let date = card.schedule?.[stage.id];
+      const date = card.schedule?.[stage.dateKey];
 
       return `
         <li class="timeline-item ${complete ? "completed" : ""} ${current ? "current" : ""}">
@@ -152,7 +156,7 @@
 
     if (updatedDate) {
       updatedDate.textContent = formatDate(
-        card.schedule?.[stage.id]
+        card.schedule?.[stage.dateKey]
       );
     }
 
@@ -163,39 +167,50 @@
     if (alert) {
       alert.hidden = true;
     }
-
-    const disclaimer = $(".demo-disclaimer");
-
-    if (disclaimer) {
-      disclaimer.hidden = true;
-    }
   }
 
   async function loadCard() {
     const params = new URLSearchParams(window.location.search);
     const token = params.get("token");
 
+    console.log("Correo Mágico: iniciando consulta de seguimiento.");
+
     if (!token || !/^[a-zA-Z0-9-]{20,80}$/.test(token)) {
+      console.error("No se encontró un token válido en la URL.");
       showMissing("No encontramos el identificador de esta carta.");
       return;
     }
 
-    if (!window.cmFirebase?.db) {
-      showMissing("No pudimos conectar con el servicio de seguimiento. Intenta más tarde.");
+    if (!window.cmFirebase) {
+      console.error("No existe window.cmFirebase. Revisa js/firebase.js.");
+      showMissing("El sistema de seguimiento no está conectado correctamente.");
+      return;
+    }
+
+    if (!window.cmFirebase.db) {
+      console.error("Firebase Database no está disponible.");
+      showMissing("No pudimos conectar con la base de datos. Intenta más tarde.");
       return;
     }
 
     try {
+      console.log("Consultando la carta en Firebase...");
+
       const snapshot = await window.cmFirebase.db
-        .ref(`cartas/${token}`)
+        .ref("cartas/" + token)
         .once("value");
 
+      console.log("Respuesta de Firebase recibida.");
+
       if (!snapshot.exists()) {
-        showMissing("No encontramos una carta asociada a este código.");
+        console.error("Firebase respondió, pero la carta no existe en esa ruta.");
+        showMissing("No encontramos una carta asociada a este código. Verifica que el QR corresponda a una carta registrada.");
         return;
       }
 
       const card = snapshot.val();
+
+      console.log("Carta encontrada correctamente.");
 
       if (card.active === false) {
         showMissing("El seguimiento de esta carta ya no está disponible.");
@@ -205,11 +220,14 @@
       renderCard(card);
 
     } catch (error) {
-      console.error("Error al consultar la carta:", error);
+      console.error("Error al consultar Firebase:", error);
 
-      showMissing(
-        "No pudimos consultar tu carta. Comprueba tu conexión e inténtalo nuevamente."
-      );
+      if (error.code === "PERMISSION_DENIED") {
+        showMissing("Firebase recibió la consulta, pero no permitió acceder a esta carta. Hay que revisar las reglas de seguridad.");
+        return;
+      }
+
+      showMissing("No pudimos consultar tu carta. Comprueba tu conexión e inténtalo nuevamente.");
     }
   }
 
