@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -5,97 +6,265 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#103d32">
   <meta name="description" content="Consulta el recorrido de tu carta navideña.">
+
   <title>Correo Mágico de Navidad | Seguimiento de tu carta</title>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="css/styles.css">
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
+
+  <!-- Conexión del proyecto -->
+  <script src="js/firebase.js" defer></script>
+
+  <!-- Seguimiento de cartas -->
   <script src="js/app.js" defer></script>
 </head>
+
 <body>
+
   <div class="snow-layer" aria-hidden="true"></div>
 
   <header class="site-header">
+
     <a class="brand" href="./" aria-label="Correo Mágico de Navidad, inicio">
-      <!-- Para usar el logo definitivo, reemplaza assets/logo/logo.svg por el archivo del negocio. -->
-      <img class="brand-logo" src="assets/logo/logo.svg" alt="Logo de Correo Mágico de Navidad">
+
+      <img
+        class="brand-logo"
+        src="assets/logo/logo.svg"
+        alt="Logo de Correo Mágico de Navidad"
+      >
+
       <span class="brand-copy">
         <strong>Correo Mágico</strong>
         <small>DE NAVIDAD</small>
       </span>
+
     </a>
-    <p class="header-note"><span aria-hidden="true">✧</span> Un mensaje especial viaja hacia ti</p>
+
+    <p class="header-note">
+      <span aria-hidden="true">✧</span>
+      Un mensaje especial viaja hacia ti
+    </p>
+
   </header>
 
   <main class="page-shell">
+
+    <!-- INTRODUCCIÓN -->
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow"><span aria-hidden="true"></span> CORREO ESPECIAL DEL POLO NORTE <span aria-hidden="true"></span></p>
-      <h1 id="page-title">¡Tu carta está<br><em>en buenas manos!</em></h1>
-      <p class="intro-copy">Cada carta tiene una historia. Descubre en qué parte de su viaje mágico se encuentra la tuya.</p>
+
+      <p class="eyebrow">
+        <span aria-hidden="true"></span>
+        CORREO ESPECIAL DEL POLO NORTE
+        <span aria-hidden="true"></span>
+      </p>
+
+      <h1 id="page-title">
+        ¡Tu carta está<br>
+        <em>en buenas manos!</em>
+      </h1>
+
+      <p class="intro-copy">
+        Cada carta tiene una historia. Descubre en qué parte de su viaje mágico se encuentra la tuya.
+      </p>
+
     </section>
 
-    <section class="tracking-card" aria-labelledby="tracking-title">
+    <!-- SEGUIMIENTO -->
+    <section
+      class="tracking-card"
+      aria-labelledby="tracking-title"
+      hidden
+    >
+
       <div class="card-topline">
-        <span class="mini-label">SEGUIMIENTO DE CARTA</span>
-        <span class="demo-pill" id="mode-pill"><span aria-hidden="true"></span> VISTA DE PRUEBA</span>
+
+        <span class="mini-label">
+          SEGUIMIENTO DE CARTA
+        </span>
+
+        <span class="demo-pill" id="mode-pill">
+          <span aria-hidden="true"></span>
+          SEGUIMIENTO EN VIVO
+        </span>
+
       </div>
 
-      <div id="identifier-alert" class="identifier-alert" role="alert">Esta es una vista de prueba. Los datos todavía se guardan únicamente en este navegador.</div>
+      <div
+        id="identifier-alert"
+        class="identifier-alert"
+        role="alert"
+        hidden
+      ></div>
 
+      <!-- INFORMACIÓN DE LA CARTA -->
       <div class="letter-heading">
+
         <div class="envelope-art" aria-hidden="true">
+
           <div class="envelope">
             <span class="envelope-flap"></span>
             <span class="wax-seal">✦</span>
           </div>
+
           <span class="envelope-spark spark-one">✧</span>
           <span class="envelope-spark spark-two">✦</span>
+
         </div>
+
         <div class="letter-info">
-          <span class="greeting">¡Hola, <span id="child-name">visitante</span>!</span>
-          <h2 id="tracking-title">Tu aventura navideña</h2>
-          <p id="experience-name">Tu carta tiene una historia especial</p>
-          <p class="letter-code">CÓDIGO DE CARTA <strong id="letter-id">—</strong></p>
+
+          <span class="greeting">
+            ¡Hola, <span id="child-name">visitante</span>!
+          </span>
+
+          <h2 id="tracking-title">
+            Tu aventura navideña
+          </h2>
+
+          <p id="experience-name">
+            Tu carta tiene una historia especial
+          </p>
+
+          <p class="letter-code">
+            CÓDIGO DE CARTA
+            <strong id="letter-id">—</strong>
+          </p>
+
         </div>
+
       </div>
 
-      <section class="current-status" aria-live="polite" aria-atomic="true" aria-labelledby="status-title">
-        <div class="status-icon" id="status-icon" aria-hidden="true">✉</div>
+      <!-- ESTADO ACTUAL -->
+      <section
+        class="current-status"
+        aria-live="polite"
+        aria-atomic="true"
+        aria-labelledby="status-title"
+      >
+
+        <div
+          class="status-icon"
+          id="status-icon"
+          aria-hidden="true"
+        >
+          ✉
+        </div>
+
         <div class="status-copy">
-          <span class="mini-label">ESTADO ACTUAL DE TU CARTA</span>
-          <h3 id="status-title">¡Tu carta ha sido recibida!</h3>
-          <p id="status-message">Estamos buscando tu carta mágica.</p>
-          <span class="updated-date">Última etapa alcanzada: <strong id="updated-date">—</strong></span>
+
+          <span class="mini-label">
+            ESTADO ACTUAL DE TU CARTA
+          </span>
+
+          <h3 id="status-title">
+            ¡Tu carta ha sido recibida!
+          </h3>
+
+          <p id="status-message">
+            Estamos buscando tu carta mágica.
+          </p>
+
+          <span class="updated-date">
+            Última etapa alcanzada:
+            <strong id="updated-date">—</strong>
+          </span>
+
         </div>
+
       </section>
 
-      <section class="timeline-section" aria-labelledby="timeline-title">
+      <!-- RECORRIDO -->
+      <section
+        class="timeline-section"
+        aria-labelledby="timeline-title"
+      >
+
         <div class="timeline-heading">
-          <h3 id="timeline-title">El viaje de tu carta</h3>
-          <span>Un paso más cerca de la magia</span>
+
+          <h3 id="timeline-title">
+            El viaje de tu carta
+          </h3>
+
+          <span>
+            Un paso más cerca de la magia
+          </span>
+
         </div>
-        <ol class="timeline" id="timeline" aria-label="Etapas del recorrido de tu carta"></ol>
+
+        <ol
+          class="timeline"
+          id="timeline"
+          aria-label="Etapas del recorrido de tu carta"
+        ></ol>
+
       </section>
 
+      <!-- MENSAJE DEL POLO NORTE -->
       <aside class="north-pole-note">
-        <span class="note-star" aria-hidden="true">✦</span>
-        <p><strong>Un secreto del Polo Norte:</strong> cada carta es importante y recibe un cuidado muy especial. ¡Gracias por compartir tu ilusión con nosotros!</p>
+
+        <span class="note-star" aria-hidden="true">
+          ✦
+        </span>
+
+        <p>
+          <strong>Un secreto del Polo Norte:</strong>
+          cada carta es importante y recibe un cuidado muy especial.
+          ¡Gracias por compartir tu ilusión con nosotros!
+        </p>
+
       </aside>
+
     </section>
 
-    <section class="demo-controls" id="not-found-panel" aria-live="polite">
+    <!-- MENSAJES DE ERROR O AUSENCIA -->
+    <section
+      class="demo-controls"
+      id="not-found-panel"
+      aria-live="polite"
+    >
+
       <div class="demo-description">
-        <span class="mini-label">UN MENSAJE DEL POLO NORTE</span>
-        <h2 id="empty-title">Tu carta todavía no aparece</h2>
-        <p id="empty-message">Asegúrate de escanear el código QR que viene en tu carta. Si acabas de registrarla, vuelve a intentarlo en unos momentos.</p>
+
+        <span class="mini-label">
+          UN MENSAJE DEL POLO NORTE
+        </span>
+
+        <h2 id="empty-title">
+          Tu carta todavía no aparece
+        </h2>
+
+        <p id="empty-message">
+          Asegúrate de escanear el código QR que viene en tu carta.
+          Si acabas de registrarla, vuelve a intentarlo en unos momentos.
+        </p>
+
       </div>
-      <p class="demo-disclaimer">Esta versión es un prototipo: los registros de prueba se guardan solo en el navegador donde se crean. La conexión real para consultar desde cualquier dispositivo se integrará con Firebase.</p>
+
     </section>
+
   </main>
 
   <footer class="site-footer">
-    <span>Hecho con ilusión y un poquito de magia <span class="footer-heart" aria-hidden="true">♥</span></span>
-    <span>© 2026 Correo Mágico de Navidad</span>
+
+    <span>
+      Hecho con ilusión y un poquito de magia
+      <span class="footer-heart" aria-hidden="true">♥</span>
+    </span>
+
+    <span>
+      © 2026 Correo Mágico de Navidad
+    </span>
+
   </footer>
+
 </body>
 </html>
