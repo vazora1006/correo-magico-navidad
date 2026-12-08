@@ -1,6 +1,4 @@
 
-// Firebase SDK - Carta Mágica
-
 const firebaseConfig = {
   apiKey: "AIzaSyCLpHGYPFI5zoGGE0aNLM2MAwZBLbNiGSE",
   authDomain: "carta-magica-80d7f.firebaseapp.com",
@@ -11,17 +9,11 @@ const firebaseConfig = {
   appId: "1:800368635839:web:1a5db2771f80275a81fb0a"
 };
 
-// Inicializar Firebase
-firebase.initializeApp(firebaseConfig);
+if (!firebase.apps.length) {
+  firebase.initializeApp(firebaseConfig);
+}
 
-// Servicios
-const auth = firebase.auth();
-const db = firebase.database();
-
-// Acceso desde los demás archivos
 window.cmFirebase = {
-  auth,
-  db
+  auth: firebase.auth(),
+  db: firebase.database()
 };
-
-console.log("Carta Mágica: Firebase conectado correctamente");
