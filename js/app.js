@@ -43,38 +43,77 @@
     }
   ];
 
-  function localDate() {
+  function localDateTime() {
     const date = new Date();
 
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
 
-    return `${year}-${month}-${day}`;
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
   }
 
-  function formatDate(value) {
+  function normalizeDateTime(value) {
+    if (!value) return "";
+
+    // Los registros antiguos solo tienen fecha.
+    // Se consideran efectivos desde las 00:00 de ese día.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return `${value}T00:00`;
+    }
+
+    return value;
+  }
+
+  function formatDateTime(value) {
     if (!value) return "Pendiente";
 
-    const [year, month, day] = value.split("-").map(Number);
+    const normalized = normalizeDateTime(value);
+    const [datePart, timePart] = normalized.split("T");
+    const [year, month, day] = datePart.split("-").map(Number);
 
-    return new Date(year, month - 1, day).toLocaleDateString(
-      "es-MX",
-      {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-      }
-    );
+    const date = new Date(year, month - 1, day);
+
+    const formattedDate = date.toLocaleDateString("es-MX", {
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+
+    // No inventar una hora para cartas registradas con el formato anterior.
+    if (!String(value).includes("T")) {
+      return formattedDate;
+    }
+
+    return `${formattedDate} · ${timePart}`;
   }
 
   function getCurrentStage(card) {
-    const today = localDate();
+    const now = localDateTime();
     const schedule = card.schedule || {};
 
-    if (schedule.delivered && today >= schedule.delivered) return 3;
-    if (schedule.travel && today >= schedule.travel) return 2;
-    if (schedule.read && today >= schedule.read) return 1;
+    if (
+      schedule.delivered &&
+      now >= normalizeDateTime(schedule.delivered)
+    ) {
+      return 3;
+    }
+
+    if (
+      schedule.travel &&
+      now >= normalizeDateTime(schedule.travel)
+    ) {
+      return 2;
+    }
+
+    if (
+      schedule.read &&
+      now >= normalizeDateTime(schedule.read)
+    ) {
+      return 1;
+    }
 
     return 0;
   }
@@ -111,7 +150,7 @@
 
           <div class="timeline-label">
             <strong>${stage.title}</strong>
-            <span>${formatDate(date)}</span>
+            <span>${formatDateTime(date)}</span>
             ${current ? "<small>Etapa actual</small>" : ""}
           </div>
         </li>
@@ -182,7 +221,7 @@
     }
 
     if (updatedDate) {
-      updatedDate.textContent = formatDate(
+      updatedDate.textContent = formatDateTime(
         card.schedule?.[stage.dateKey]
       );
     }
@@ -246,6 +285,17 @@
       }
 
       renderCard(card);
+
+      // Si la página permanece abierta, vuelve a comprobar la hora
+      // para avanzar de etapa sin que el cliente tenga que recargar.
+      const refreshInterval = window.setInterval(() => {
+        renderCard(card);
+      }, 15000);
+
+      // Evita mantener el intervalo si el navegador descarga la página.
+      window.addEventListener("pagehide", () => {
+        window.clearInterval(refreshInterval);
+      }, { once: true });
 
     } catch (error) {
       console.error("Error al consultar Firebase:", error);
