@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103d32">
+  <meta name="description" content="Demostración del seguimiento de cartas de Correo Mágico de Navidad.">
+  <title>Correo Mágico de Navidad | Seguimiento de demostración</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <div class="snow-layer" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Correo Mágico de Navidad, inicio">
+      <!-- Para usar el logo definitivo, reemplaza assets/logo/logo.svg por el archivo del negocio. -->
+      <img class="brand-logo" src="assets/logo/logo.svg" alt="Logo de Correo Mágico de Navidad">
+      <span class="brand-copy">
+        <strong>Correo Mágico</strong>
+        <small>DE NAVIDAD</small>
+      </span>
+    </a>
+    <p class="header-note"><span aria-hidden="true">✧</span> Un mensaje especial viaja hacia ti</p>
+  </header>
+
+  <main class="page-shell">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow"><span aria-hidden="true"></span> CORREO ESPECIAL DEL POLO NORTE <span aria-hidden="true"></span></p>
+      <h1 id="page-title">¡Tu carta está<br><em>en buenas manos!</em></h1>
+      <p class="intro-copy">Cada carta tiene una historia. Descubre en qué parte de su viaje mágico se encuentra la tuya.</p>
+    </section>
+
+    <section class="tracking-card" aria-labelledby="tracking-title">
+      <div class="card-topline">
+        <span class="mini-label">SEGUIMIENTO DE CARTA</span>
+        <span class="demo-pill"><span aria-hidden="true"></span> DATOS DE DEMOSTRACIÓN</span>
+      </div>
+
+      <div id="identifier-alert" class="identifier-alert" role="alert" hidden></div>
+
+      <div class="letter-heading">
+        <div class="envelope-art" aria-hidden="true">
+          <div class="envelope">
+            <span class="envelope-flap"></span>
+            <span class="wax-seal">✦</span>
+          </div>
+          <span class="envelope-spark spark-one">✧</span>
+          <span class="envelope-spark spark-two">✦</span>
+        </div>
+        <div class="letter-info">
+          <span class="greeting">¡Hola, <span id="child-name">Sofía</span>!</span>
+          <h2 id="tracking-title">Tu aventura navideña</h2>
+          <p id="experience-name">Una Navidad llena de magia</p>
+          <p class="letter-code">CÓDIGO DE CARTA <strong id="letter-id">CMN-2026-001</strong></p>
+        </div>
+      </div>
+
+      <section class="current-status" aria-live="polite" aria-atomic="true" aria-labelledby="status-title">
+        <div class="status-icon" id="status-icon" aria-hidden="true">✉</div>
+        <div class="status-copy">
+          <span class="mini-label">ESTADO ACTUAL DE TU CARTA</span>
+          <h3 id="status-title">¡Tu carta ha sido recibida!</h3>
+          <p id="status-message">Estos datos son una demostración local y no corresponden a una carta real.</p>
+          <span class="updated-date">Fecha de actualización de demostración: <strong id="updated-date">—</strong></span>
+        </div>
+      </section>
+
+      <section class="timeline-section" aria-labelledby="timeline-title">
+        <div class="timeline-heading">
+          <h3 id="timeline-title">El viaje de tu carta</h3>
+          <span>Un paso más cerca de la magia</span>
+        </div>
+        <ol class="timeline" id="timeline" aria-label="Etapas del recorrido de demostración"></ol>
+      </section>
+
+      <aside class="north-pole-note">
+        <span class="note-star" aria-hidden="true">✦</span>
+        <p><strong>Un secreto del Polo Norte:</strong> cada carta es importante y recibe un cuidado muy especial. ¡Gracias por compartir tu ilusión con nosotros!</p>
+      </aside>
+    </section>
+
+    <section class="demo-controls" aria-labelledby="demo-title">
+      <div class="demo-description">
+        <span class="mini-label">HERRAMIENTA DE PRUEBA</span>
+        <h2 id="demo-title">Simular el recorrido</h2>
+        <p>Cambia el estado para observar cómo se transforma el seguimiento. Los datos y las fechas son ficticios y solo existen en esta demostración.</p>
+      </div>
+      <label class="select-label" for="status-select">Estado de demostración
+        <select id="status-select">
+          <option value="0">1. Carta recibida</option>
+          <option value="1">2. Carta en preparación</option>
+          <option value="2">3. Carta viajando</option>
+          <option value="3">4. Carta entregada</option>
+          <option value="4">5. Carta leída</option>
+        </select>
+      </label>
+      <p class="demo-disclaimer"><span aria-hidden="true">ⓘ</span> Modo demostración: no se consulta ni modifica información real. La integración con una base de datos se realizará posteriormente.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>Hecho con ilusión y un poquito de magia <span class="footer-heart" aria-hidden="true">♥</span></span>
+    <span>© 2026 Correo Mágico de Navidad · Demostración</span>
+  </footer>
+</body>
+</html>
