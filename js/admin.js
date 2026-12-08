@@ -1,27 +1,636 @@
-/* Panel administrativo de demostración. Persistencia local, no apta aún para producción. */
-const STORAGE_KEY = "cmn_demo_cards_v3";
-const stages = [
-  { key: "received", label: "Recibida" }, { key: "read", label: "Leída" },
-  { key: "traveling", label: "En camino" }, { key: "delivered", label: "Entregada" }
-];
-const $ = (selector) => document.querySelector(selector);
-const form = $("#card-form"); let selectedQrUrl = ""; let selectedQrId = "";
-function getCards(){ try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");}catch{return [];} }
-function saveCards(cards){localStorage.setItem(STORAGE_KEY,JSON.stringify(cards));}
-function localDate(date=new Date()){const d=new Date(date.getTime()-date.getTimezoneOffset()*60000);return d.toISOString().slice(0,10);}
-function addDays(value,days){const d=new Date(`${value}T12:00:00`);d.setDate(d.getDate()+days);return localDate(d);}
-function formatDate(value){return new Intl.DateTimeFormat("es-MX",{dateStyle:"medium",timeZone:"America/Mexico_City"}).format(new Date(`${value}T12:00:00`));}
-function stageFor(card){const today=localDate();let index=0;stages.forEach((s,i)=>{if(card.schedule[s.key]<=today)index=i;});return stages[index];}
-function nextId(cards){const year=new Date().getFullYear();const nums=cards.map(c=>Number((c.id.match(/-(\d+)$/)||[])[1])).filter(Number.isFinite);return `CMN-${year}-${String(Math.max(0,...nums)+1).padStart(3,"0")}`;}
-function render(){const cards=getCards();$("#total-count").textContent=cards.length;$("#received-count").textContent=cards.filter(c=>stageFor(c).key==="received").length;$("#traveling-count").textContent=cards.filter(c=>stageFor(c).key==="traveling").length;$("#delivered-count").textContent=cards.filter(c=>stageFor(c).key==="delivered").length;
- const query=$("#search-cards").value.trim().toLowerCase();const list=$("#cards-list");list.replaceChildren();const filtered=cards.filter(c=>`${c.id} ${c.reference||""} ${c.displayName||""}`.toLowerCase().includes(query));
- if(!filtered.length){const p=document.createElement("p");p.className="empty-list";p.textContent=cards.length?"No hay cartas que coincidan con la búsqueda.":"Todavía no hay cartas registradas.";list.append(p);return;}
- filtered.slice().reverse().forEach(card=>{const row=document.createElement("article");row.className="card-row";const info=document.createElement("div");const title=document.createElement("h3");title.textContent=card.id;const desc=document.createElement("p");desc.textContent=[card.reference,card.displayName?`Saludo: ${card.displayName}`:"",`Registrada: ${formatDate(card.schedule.received)}`].filter(Boolean).join(" · ");const chip=document.createElement("span");chip.className="status-chip";chip.textContent=stageFor(card).label;info.append(title,desc,chip);const actions=document.createElement("div");actions.className="card-row-actions";const qr=document.createElement("button");qr.type="button";qr.className="primary-button";qr.textContent="Ver QR";qr.addEventListener("click",()=>showQr(card));const remove=document.createElement("button");remove.type="button";remove.className="secondary-button";remove.textContent="Desactivar";remove.addEventListener("click",()=>deactivate(card.token));actions.append(qr,remove);row.append(info,actions);list.append(row);});}
-function deactivate(token){const cards=getCards();const card=cards.find(c=>c.token===token);if(!card)return;if(!confirm("¿Desactivar esta carta? Su QR dejará de mostrar el seguimiento en este navegador."))return;card.active=false;saveCards(cards);render();}
-function showQr(card){const panel=$("#qr-panel"),holder=$("#qr-code");holder.replaceChildren();selectedQrId=card.id;selectedQrUrl=new URL(`index.html?token=${encodeURIComponent(card.token)}`,location.href).href;$("#qr-description").textContent=`${card.id}${card.reference?` · ${card.reference}`:""}`;$("#qr-link").href=selectedQrUrl;$("#qr-link").textContent=selectedQrUrl;
- if(typeof QRCode==="undefined"){holder.textContent="No se pudo cargar el generador QR. Revisa tu conexión a internet.";}else{new QRCode(holder,{text:selectedQrUrl,width:160,height:160,colorDark:"#103d32",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.H});}panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"center"});}
-form.addEventListener("submit",event=>{event.preventDefault();const today=localDate();const schedule={received:today,read:$("#read-date").value,traveling:$("#travel-date").value,delivered:$("#delivered-date").value};const ordered=[schedule.received,schedule.read,schedule.traveling,schedule.delivered];if(ordered.some((d,i)=>!d||(i>0&&d<ordered[i-1]))){$("#form-feedback").textContent="Revisa las fechas: deben estar completas y en orden cronológico, desde hoy.";return;}
- const cards=getCards();const card={id:nextId(cards),token:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`,reference:$("#reference").value.trim(),displayName:$("#display-name").value.trim(),createdAt:new Date().toISOString(),schedule,active:true};cards.push(card);saveCards(cards);$("#form-feedback").textContent=`${card.id} se registró en este navegador.`;form.reset();setDefaults();render();showQr(card);});
-function setDefaults(){const today=localDate();$("#read-date").min=today;$("#travel-date").min=today;$("#delivered-date").min=today;$("#read-date").value=addDays(today,2);$("#travel-date").value=addDays(today,4);$("#delivered-date").value=addDays(today,7);}
-$("#search-cards").addEventListener("input",render);$("#close-qr").addEventListener("click",()=>{$("#qr-panel").hidden=true;});$("#download-qr").addEventListener("click",()=>{const img=$("#qr-code img");const canvas=$("#qr-code canvas");const url=img?.src||canvas?.toDataURL("image/png");if(!url)return;const a=document.createElement("a");a.href=url;a.download=`${selectedQrId}-QR.png`;a.click();});$("#print-qr").addEventListener("click",()=>{const img=$("#qr-code img");const canvas=$("#qr-code canvas");const src=img?.src||canvas?.toDataURL("image/png");if(!src)return;const w=window.open("","_blank","width=500,height=600");if(!w)return;w.document.write(`<html lang="es"><head><title>QR ${selectedQrId}</title><style>body{font-family:Arial;text-align:center;padding:30px}img{width:260px;height:260px}p{overflow-wrap:anywhere}</style></head><body><h2>Correo Mágico de Navidad</h2><img src="${src}" alt="Código QR"><h3>${selectedQrId}</h3><p>Escanea para consultar el recorrido de tu carta</p></body></html>`);w.document.close();w.focus();w.print();});
-document.addEventListener("DOMContentLoaded",()=>{setDefaults();render();const layer=document.querySelector(".snow-layer");if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&layer){for(let i=0;i<25;i++){const f=document.createElement("span");f.className="snowflake";f.textContent="✧";f.style.left=`${Math.random()*100}%`;f.style.setProperty("--duration",`${10+Math.random()*12}s`);f.style.setProperty("--delay",`${Math.random()*-15}s`);layer.append(f);}}});
+
+(() => {
+  "use strict";
+
+  const ADMIN_UID = "4gL25ZcoOTQXfjILwlgXWeJjCk12";
+  const DATABASE_PATH = "cartas";
+
+  let auth;
+  let db;
+  let cards = {};
+  let currentQR = null;
+  let databaseListener = null;
+
+  const $ = (selector) => document.querySelector(selector);
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[char]);
+  }
+
+  function localDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function addDays(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    return localDate(date);
+  }
+
+  function formatDate(value) {
+    if (!value) return "Sin fecha";
+
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(year, month - 1, day);
+
+    return date.toLocaleDateString("es-MX", {
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+  }
+
+  function generateToken() {
+    if (crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+
+    return Array.from(bytes)
+      .map(byte => byte.toString(16).padStart(2, "0"))
+      .join("");
+  }
+
+  function currentStage(card) {
+    const today = localDate();
+    const schedule = card.schedule || {};
+
+    if (today >= schedule.delivered) return "delivered";
+    if (today >= schedule.travel) return "traveling";
+    if (today >= schedule.read) return "read";
+
+    return "received";
+  }
+
+  const stages = {
+    received: "Recibida",
+    read: "Leída",
+    traveling: "En camino",
+    delivered: "Entregada"
+  };
+
+  function setFeedback(message, error = false) {
+    const feedback = $("#form-feedback");
+
+    if (!feedback) return;
+
+    feedback.textContent = message;
+    feedback.classList.toggle("error", error);
+  }
+
+  function initializeDates() {
+    $("#read-date").value = addDays(2);
+    $("#travel-date").value = addDays(4);
+    $("#delivered-date").value = addDays(7);
+
+    $("#read-date").min = localDate();
+    $("#travel-date").min = localDate();
+    $("#delivered-date").min = localDate();
+  }
+
+  function createLoginPanel() {
+    const shell = $(".admin-shell");
+
+    const panel = document.createElement("section");
+    panel.id = "firebase-login";
+    panel.className = "admin-panel";
+    panel.innerHTML = `
+      <div class="panel-heading">
+        <div>
+          <span class="mini-label">ACCESO PRIVADO</span>
+          <h2>Iniciar sesión</h2>
+          <p>Ingresa con la cuenta autorizada para administrar las cartas.</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="card-form">
+        <label class="full-field">
+          Correo electrónico
+          <input
+            id="login-email"
+            type="email"
+            autocomplete="username"
+            placeholder="Correo de administrador"
+            required
+          >
+        </label>
+
+        <label class="full-field">
+          Contraseña
+          <input
+            id="login-password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Tu contraseña"
+            required
+          >
+        </label>
+
+        <div class="form-actions full-field">
+          <button class="primary-button" type="submit">
+            Iniciar sesión
+          </button>
+        </div>
+      </form>
+
+      <p id="login-feedback" class="form-feedback" role="status"></p>
+    `;
+
+    shell.prepend(panel);
+
+    const protectedElements = Array.from(shell.children)
+      .filter(element => element !== panel);
+
+    protectedElements.forEach(element => {
+      element.hidden = true;
+    });
+
+    $("#login-form").addEventListener("submit", login);
+  }
+
+  function showProtectedPanel(show) {
+    const panel = $("#firebase-login");
+
+    panel.hidden = show;
+
+    Array.from($(".admin-shell").children)
+      .filter(element => element !== panel)
+      .forEach(element => {
+        element.hidden = !show;
+      });
+
+    const warning = $(".prototype-warning");
+
+    if (warning) {
+      warning.hidden = true;
+    }
+  }
+
+  function createLogoutButton() {
+    if ($("#logout-button")) return;
+
+    const button = document.createElement("button");
+
+    button.id = "logout-button";
+    button.type = "button";
+    button.className = "secondary-button";
+    button.textContent = "Cerrar sesión";
+    button.style.marginLeft = "12px";
+
+    button.addEventListener("click", async () => {
+      try {
+        await auth.signOut();
+      } catch (error) {
+        alert("No se pudo cerrar la sesión.");
+        console.error(error);
+      }
+    });
+
+    $(".admin-header").appendChild(button);
+  }
+
+  async function login(event) {
+    event.preventDefault();
+
+    const email = $("#login-email").value.trim();
+    const password = $("#login-password").value;
+    const feedback = $("#login-feedback");
+    const button = $("#login-form button[type='submit']");
+
+    feedback.textContent = "Verificando acceso...";
+    button.disabled = true;
+
+    try {
+      const result = await auth.signInWithEmailAndPassword(
+        email,
+        password
+      );
+
+      if (result.user.uid !== ADMIN_UID) {
+        await auth.signOut();
+        feedback.textContent = "Esta cuenta no tiene autorización.";
+      }
+    } catch (error) {
+      console.error(error);
+      feedback.textContent = "No se pudo iniciar sesión. Revisa tus datos.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function getNextCardId() {
+    const year = new Date().getFullYear();
+    let highest = 0;
+
+    Object.values(cards).forEach(card => {
+      const match = String(card.id || "").match(
+        new RegExp(`^CMN-${year}-(\\d+)$`)
+      );
+
+      if (match) {
+        highest = Math.max(highest, Number(match[1]));
+      }
+    });
+
+    return `CMN-${year}-${String(highest + 1).padStart(3, "0")}`;
+  }
+
+  async function registerCard(event) {
+    event.preventDefault();
+
+    const reference = $("#reference").value.trim();
+    const displayName = $("#display-name").value.trim();
+
+    const readDate = $("#read-date").value;
+    const travelDate = $("#travel-date").value;
+    const deliveredDate = $("#delivered-date").value;
+
+    if (!readDate || !travelDate || !deliveredDate) {
+      setFeedback("Completa todas las fechas.", true);
+      return;
+    }
+
+    if (!(readDate <= travelDate && travelDate <= deliveredDate)) {
+      setFeedback(
+        "Las fechas deben seguir este orden: lectura, viaje y entrega.",
+        true
+      );
+      return;
+    }
+
+    const button = $("#card-form button[type='submit']");
+    button.disabled = true;
+    setFeedback("Registrando carta...");
+
+    try {
+      const token = generateToken();
+      const id = getNextCardId();
+
+      const card = {
+        id,
+        token,
+        reference,
+        displayName,
+        createdAt: Date.now(),
+        schedule: {
+          received: localDate(),
+          read: readDate,
+          travel: travelDate,
+          delivered: deliveredDate
+        },
+        active: true
+      };
+
+      await db.ref(`${DATABASE_PATH}/${token}`).set(card);
+
+      $("#card-form").reset();
+      initializeDates();
+
+      setFeedback(`Carta ${id} registrada correctamente.`);
+
+      showQR(card);
+
+    } catch (error) {
+      console.error(error);
+      setFeedback("No se pudo registrar la carta. Intenta nuevamente.", true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function renderStats() {
+    const activeCards = Object.values(cards)
+      .filter(card => card.active !== false);
+
+    const counts = {
+      total: activeCards.length,
+      received: 0,
+      traveling: 0,
+      delivered: 0
+    };
+
+    activeCards.forEach(card => {
+      const stage = currentStage(card);
+
+      if (stage === "received") counts.received++;
+      if (stage === "traveling") counts.traveling++;
+      if (stage === "delivered") counts.delivered++;
+    });
+
+    $("#total-count").textContent = counts.total;
+    $("#received-count").textContent = counts.received;
+    $("#traveling-count").textContent = counts.traveling;
+    $("#delivered-count").textContent = counts.delivered;
+  }
+
+  function renderCards() {
+    const container = $("#cards-list");
+    const search = $("#search-cards").value.trim().toLowerCase();
+
+    const entries = Object.entries(cards)
+      .map(([token, card]) => ({ ...card, token }))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .filter(card => {
+        const searchable = [
+          card.id,
+          card.reference,
+          card.displayName
+        ].join(" ").toLowerCase();
+
+        return searchable.includes(search);
+      });
+
+    if (!entries.length) {
+      container.innerHTML = `
+        <p class="empty-list">
+          ${search ? "No se encontraron cartas." : "Todavía no hay cartas registradas."}
+        </p>
+      `;
+      return;
+    }
+
+    container.innerHTML = entries.map(card => {
+      const inactive = card.active === false;
+      const stage = currentStage(card);
+
+      return `
+        <article class="card-item">
+          <div class="card-item-info">
+            <strong>${escapeHTML(card.id)}</strong>
+
+            <span>
+              ${escapeHTML(card.reference || "Sin referencia")}
+            </span>
+
+            ${card.displayName
+              ? `<small>Para: ${escapeHTML(card.displayName)}</small>`
+              : ""}
+
+            <small>
+              ${inactive ? "Desactivada" : stages[stage]}
+            </small>
+          </div>
+
+          <div class="card-item-actions">
+            <button
+              class="secondary-button"
+              type="button"
+              data-action="qr"
+              data-token="${escapeHTML(card.token)}"
+              ${inactive ? "disabled" : ""}
+            >
+              Ver QR
+            </button>
+
+            <button
+              class="secondary-button"
+              type="button"
+              data-action="deactivate"
+              data-token="${escapeHTML(card.token)}"
+              ${inactive ? "disabled" : ""}
+            >
+              ${inactive ? "Desactivada" : "Desactivar"}
+            </button>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function render() {
+    renderStats();
+    renderCards();
+  }
+
+  function showQR(card) {
+    const panel = $("#qr-panel");
+    const qrContainer = $("#qr-code");
+
+    qrContainer.innerHTML = "";
+
+    const trackingURL = new URL("index.html", window.location.href);
+    trackingURL.searchParams.set("token", card.token);
+
+    $("#qr-description").textContent =
+      `${card.id}${card.displayName ? " · Para " + card.displayName : ""}`;
+
+    const link = $("#qr-link");
+    link.href = trackingURL.href;
+    link.textContent = trackingURL.href;
+
+    currentQR = null;
+
+    new QRCode(qrContainer, {
+      text: trackingURL.href,
+      width: 220,
+      height: 220,
+      colorDark: "#103d32",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    panel.hidden = false;
+
+    currentQR = {
+      id: card.id,
+      container: qrContainer
+    };
+
+    panel.scrollIntoView({
+      behavior: "smooth",
+      block: "center"
+    });
+  }
+
+  async function deactivateCard(token) {
+    const card = cards[token];
+
+    if (!card || card.active === false) return;
+
+    const confirmed = confirm(
+      `¿Deseas desactivar la carta ${card.id}? El QR dejará de mostrar su seguimiento.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await db.ref(`${DATABASE_PATH}/${token}`).update({
+        active: false
+      });
+    } catch (error) {
+      console.error(error);
+      alert("No se pudo desactivar la carta.");
+    }
+  }
+
+  function downloadQR() {
+    if (!currentQR) return;
+
+    const canvas = currentQR.container.querySelector("canvas");
+
+    if (!canvas) {
+      alert("El código QR todavía se está generando. Intenta nuevamente.");
+      return;
+    }
+
+    const link = document.createElement("a");
+    link.download = `${currentQR.id}-QR.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
+  function printQR() {
+    if (!currentQR) return;
+
+    const canvas = currentQR.container.querySelector("canvas");
+
+    if (!canvas) {
+      alert("El código QR todavía se está generando. Intenta nuevamente.");
+      return;
+    }
+
+    const image = canvas.toDataURL("image/png");
+    const printWindow = window.open("", "_blank");
+
+    if (!printWindow) {
+      alert("Permite las ventanas emergentes para imprimir el QR.");
+      return;
+    }
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8">
+        <title>${escapeHTML(currentQR.id)}</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            padding: 40px;
+          }
+          img {
+            width: 260px;
+            height: 260px;
+          }
+        </style>
+      </head>
+      <body>
+        <h2>Correo Mágico de Navidad</h2>
+        <p>${escapeHTML(currentQR.id)}</p>
+        <img src="${image}" alt="Código QR">
+        <p>Escanea para consultar el seguimiento de tu carta.</p>
+      </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+    printWindow.focus();
+
+    printWindow.onload = () => {
+      printWindow.print();
+    };
+  }
+
+  function listenToDatabase() {
+    const reference = db.ref(DATABASE_PATH);
+
+    if (databaseListener) {
+      reference.off("value", databaseListener);
+    }
+
+    databaseListener = snapshot => {
+      cards = snapshot.val() || {};
+      render();
+    };
+
+    reference.on("value", databaseListener, error => {
+      console.error(error);
+      setFeedback("No se pudo cargar la base de datos.", true);
+    });
+  }
+
+  function bindEvents() {
+    $("#card-form").addEventListener("submit", registerCard);
+
+    $("#card-form").addEventListener("reset", () => {
+      setTimeout(initializeDates, 0);
+      setFeedback("");
+    });
+
+    $("#search-cards").addEventListener("input", renderCards);
+
+    $("#cards-list").addEventListener("click", event => {
+      const button = event.target.closest("button[data-action]");
+      if (!button) return;
+
+      const token = button.dataset.token;
+      const action = button.dataset.action;
+
+      if (action === "qr") {
+        const card = cards[token];
+        if (card && card.active !== false) {
+          showQR({ ...card, token });
+        }
+      }
+
+      if (action === "deactivate") {
+        deactivateCard(token);
+      }
+    });
+
+    $("#close-qr").addEventListener("click", () => {
+      $("#qr-panel").hidden = true;
+    });
+
+    $("#download-qr").addEventListener("click", downloadQR);
+    $("#print-qr").addEventListener("click", printQR);
+  }
+
+  function initialize() {
+    if (!window.cmFirebase || !window.cmFirebase.auth || !window.cmFirebase.db) {
+      alert("No se pudo cargar Firebase. Revisa la conexión.");
+      return;
+    }
+
+    auth = window.cmFirebase.auth;
+    db = window.cmFirebase.db;
+
+    createLoginPanel();
+    createLogoutButton();
+
+    auth.onAuthStateChanged(user => {
+      if (user && user.uid === ADMIN_UID) {
+        showProtectedPanel(true);
+        initializeDates();
+        bindEvents();
+        listenToDatabase();
+      } else {
+        if (user) {
+          auth.signOut();
+        }
+
+        if (databaseListener) {
+          db.ref(DATABASE_PATH).off("value", databaseListener);
+          databaseListener = null;
+        }
+
+        cards = {};
+        showProtectedPanel(false);
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", initialize);
+})();
