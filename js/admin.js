@@ -13,10 +13,10 @@
   let editingToken = null;
   let eventsBound = false;
 
-  const $ = (selector) => document.querySelector(selector);
+  const $ = selector => document.querySelector(selector);
 
   function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
@@ -25,31 +25,64 @@
     })[char]);
   }
 
-  function localDate(date = new Date()) {
+  function localDateTime(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  }
+
+  function addDaysAt(days, time) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
 
-    return `${year}-${month}-${day}`;
+    return `${year}-${month}-${day}T${time}`;
   }
 
-  function addDays(days) {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return localDate(date);
+  function normalizeDateTime(value) {
+    if (!value) return "";
+
+    // Las cartas antiguas solo tienen fecha.
+    // Se conserva su comportamiento original desde las 00:00.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return `${value}T00:00`;
+    }
+
+    return value;
   }
 
-  function formatDate(value) {
+  function formatDateTime(value) {
     if (!value) return "Sin fecha";
 
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(year, month - 1, day);
+    const normalized = normalizeDateTime(value);
+    const match = normalized.match(
+      /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
+    );
 
-    return date.toLocaleDateString("es-MX", {
+    if (!match) return "Fecha no disponible";
+
+    const [, year, month, day, hours, minutes] = match;
+
+    const date = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day)
+    );
+
+    const formattedDate = date.toLocaleDateString("es-MX", {
       day: "numeric",
       month: "long",
       year: "numeric"
     });
+
+    return `${formattedDate} · ${hours}:${minutes}`;
   }
 
   function generateToken() {
@@ -66,18 +99,27 @@
   }
 
   function currentStage(card) {
-    const today = localDate();
+    const now = localDateTime();
     const schedule = card.schedule || {};
 
-    if (schedule.delivered && today >= schedule.delivered) {
+    if (
+      schedule.delivered &&
+      now >= normalizeDateTime(schedule.delivered)
+    ) {
       return "delivered";
     }
 
-    if (schedule.travel && today >= schedule.travel) {
+    if (
+      schedule.travel &&
+      now >= normalizeDateTime(schedule.travel)
+    ) {
       return "traveling";
     }
 
-    if (schedule.read && today >= schedule.read) {
+    if (
+      schedule.read &&
+      now >= normalizeDateTime(schedule.read)
+    ) {
       return "read";
     }
 
@@ -100,25 +142,33 @@
     feedback.classList.toggle("error", error);
   }
 
-  function initializeDates() {
-    $("#read-date").value = addDays(2);
-    $("#travel-date").value = addDays(4);
-    $("#delivered-date").value = addDays(7);
+  // --------------------------------------------------
+  // FECHAS Y HORAS
+  // --------------------------------------------------
 
-    $("#read-date").min = localDate();
-    $("#travel-date").min = localDate();
-    $("#delivered-date").min = localDate();
+  function initializeDates() {
+    $("#read-date").value = addDaysAt(2, "10:00");
+    $("#travel-date").value = addDaysAt(4, "14:00");
+    $("#delivered-date").value = addDaysAt(7, "18:00");
+
+    const minimum = localDateTime();
+
+    $("#read-date").min = minimum;
+    $("#travel-date").min = minimum;
+    $("#delivered-date").min = minimum;
   }
 
   function validateDates(readDate, travelDate, deliveredDate) {
     if (!readDate || !travelDate || !deliveredDate) {
-      setFeedback("Completa todas las fechas.", true);
+      setFeedback("Completa todas las fechas y horas.", true);
       return false;
     }
 
-    if (!(readDate <= travelDate && travelDate <= deliveredDate)) {
+    if (
+      !(readDate <= travelDate && travelDate <= deliveredDate)
+    ) {
       setFeedback(
-        "Las fechas deben seguir este orden: lectura, viaje y entrega.",
+        "El orden debe ser: lectura, viaje y entrega. Revisa también las horas.",
         true
       );
 
@@ -325,7 +375,7 @@
         createdAt: Date.now(),
 
         schedule: {
-          received: localDate(),
+          received: localDateTime(),
           read: data.readDate,
           travel: data.travelDate,
           delivered: data.deliveredDate
@@ -374,8 +424,8 @@
       : "Registrar una carta";
 
     $("#form-description").textContent = enabled
-      ? "Modifica los datos o adelanta las fechas del recorrido."
-      : "La recepción comienza automáticamente hoy. Programa las siguientes etapas.";
+      ? "Modifica los datos o adelanta las fechas y horas del recorrido."
+      : "La recepción comienza automáticamente al registrar la carta. Programa las siguientes etapas.";
 
     if (enabled) {
       $("#read-date").removeAttribute("min");
@@ -401,9 +451,9 @@
     $("#reference").value = card.reference || "";
     $("#display-name").value = card.displayName || "";
 
-    $("#read-date").value = schedule.read || "";
-    $("#travel-date").value = schedule.travel || "";
-    $("#delivered-date").value = schedule.delivered || "";
+    $("#read-date").value = normalizeDateTime(schedule.read);
+    $("#travel-date").value = normalizeDateTime(schedule.travel);
+    $("#delivered-date").value = normalizeDateTime(schedule.delivered);
 
     setEditMode(true);
 
