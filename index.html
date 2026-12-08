@@ -16,6 +16,47 @@
 
   <link rel="stylesheet" href="css/styles.css">
 
+  <style>
+    .mascot-stage {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      margin: 24px auto;
+      padding: 22px 16px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, #f8f4e8, #fffdf7);
+      border: 1px solid rgba(16, 61, 50, 0.12);
+      overflow: hidden;
+    }
+
+    .mascot-stage img {
+      display: block;
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+      max-height: 300px;
+      object-fit: contain;
+      transition: opacity 0.3s ease;
+    }
+
+    .mascot-stage[hidden] {
+      display: none;
+    }
+
+    @media (max-width: 600px) {
+      .mascot-stage {
+        margin: 18px auto;
+        padding: 14px 10px;
+        border-radius: 18px;
+      }
+
+      .mascot-stage img {
+        max-width: 290px;
+        max-height: 260px;
+      }
+    }
+  </style>
+
   <!-- Firebase -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
@@ -181,6 +222,15 @@
         </div>
 
       </section>
+
+      <!-- MASCOTA COCO -->
+      <div class="mascot-stage" id="mascot-stage">
+        <img
+          id="mascot-image"
+          src="correo_magico_assets/mascota/recibida.png"
+          alt="COCO, nuestra mascota, sostiene tu carta"
+        >
+      </div>
 
       <!-- RECORRIDO -->
       <section
