@@ -10,6 +10,8 @@
   let cards = {};
   let currentQR = null;
   let databaseListener = null;
+  let editingToken = null;
+  let eventsBound = false;
 
   const $ = (selector) => document.querySelector(selector);
 
@@ -27,6 +29,7 @@
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
+
     return `${year}-${month}-${day}`;
   }
 
@@ -66,9 +69,17 @@
     const today = localDate();
     const schedule = card.schedule || {};
 
-    if (today >= schedule.delivered) return "delivered";
-    if (today >= schedule.travel) return "traveling";
-    if (today >= schedule.read) return "read";
+    if (schedule.delivered && today >= schedule.delivered) {
+      return "delivered";
+    }
+
+    if (schedule.travel && today >= schedule.travel) {
+      return "traveling";
+    }
+
+    if (schedule.read && today >= schedule.read) {
+      return "read";
+    }
 
     return "received";
   }
@@ -99,12 +110,45 @@
     $("#delivered-date").min = localDate();
   }
 
+  function validateDates(readDate, travelDate, deliveredDate) {
+    if (!readDate || !travelDate || !deliveredDate) {
+      setFeedback("Completa todas las fechas.", true);
+      return false;
+    }
+
+    if (!(readDate <= travelDate && travelDate <= deliveredDate)) {
+      setFeedback(
+        "Las fechas deben seguir este orden: lectura, viaje y entrega.",
+        true
+      );
+
+      return false;
+    }
+
+    return true;
+  }
+
+  function getFormData() {
+    return {
+      reference: $("#reference").value.trim(),
+      displayName: $("#display-name").value.trim(),
+      readDate: $("#read-date").value,
+      travelDate: $("#travel-date").value,
+      deliveredDate: $("#delivered-date").value
+    };
+  }
+
+  // --------------------------------------------------
+  // ACCESO ADMINISTRATIVO
+  // --------------------------------------------------
+
   function createLoginPanel() {
     const shell = $(".admin-shell");
 
     const panel = document.createElement("section");
     panel.id = "firebase-login";
     panel.className = "admin-panel";
+
     panel.innerHTML = `
       <div class="panel-heading">
         <div>
@@ -149,12 +193,11 @@
 
     shell.prepend(panel);
 
-    const protectedElements = Array.from(shell.children)
-      .filter(element => element !== panel);
-
-    protectedElements.forEach(element => {
-      element.hidden = true;
-    });
+    Array.from(shell.children)
+      .filter(element => element !== panel)
+      .forEach(element => {
+        element.hidden = true;
+      });
 
     $("#login-form").addEventListener("submit", login);
   }
@@ -229,6 +272,10 @@
     }
   }
 
+  // --------------------------------------------------
+  // REGISTRO DE CARTAS
+  // --------------------------------------------------
+
   function getNextCardId() {
     const year = new Date().getFullYear();
     let highest = 0;
@@ -249,28 +296,21 @@
   async function registerCard(event) {
     event.preventDefault();
 
-    const reference = $("#reference").value.trim();
-    const displayName = $("#display-name").value.trim();
+    if (editingToken) return;
 
-    const readDate = $("#read-date").value;
-    const travelDate = $("#travel-date").value;
-    const deliveredDate = $("#delivered-date").value;
+    const data = getFormData();
 
-    if (!readDate || !travelDate || !deliveredDate) {
-      setFeedback("Completa todas las fechas.", true);
+    if (!validateDates(
+      data.readDate,
+      data.travelDate,
+      data.deliveredDate
+    )) {
       return;
     }
 
-    if (!(readDate <= travelDate && travelDate <= deliveredDate)) {
-      setFeedback(
-        "Las fechas deben seguir este orden: lectura, viaje y entrega.",
-        true
-      );
-      return;
-    }
-
-    const button = $("#card-form button[type='submit']");
+    const button = $("#register-button");
     button.disabled = true;
+
     setFeedback("Registrando carta...");
 
     try {
@@ -280,15 +320,17 @@
       const card = {
         id,
         token,
-        reference,
-        displayName,
+        reference: data.reference,
+        displayName: data.displayName,
         createdAt: Date.now(),
+
         schedule: {
           received: localDate(),
-          read: readDate,
-          travel: travelDate,
-          delivered: deliveredDate
+          read: data.readDate,
+          travel: data.travelDate,
+          delivered: data.deliveredDate
         },
+
         active: true
       };
 
@@ -303,11 +345,153 @@
 
     } catch (error) {
       console.error(error);
-      setFeedback("No se pudo registrar la carta. Intenta nuevamente.", true);
+
+      setFeedback(
+        "No se pudo registrar la carta. Intenta nuevamente.",
+        true
+      );
     } finally {
       button.disabled = false;
     }
   }
+
+  // --------------------------------------------------
+  // EDICIÓN DE CARTAS
+  // --------------------------------------------------
+
+  function setEditMode(enabled) {
+    $("#register-button").hidden = enabled;
+    $("#save-changes-button").hidden = !enabled;
+    $("#cancel-edit-button").hidden = !enabled;
+    $("#reset-form").hidden = enabled;
+
+    $("#form-mode-label").textContent = enabled
+      ? "EDITANDO CARTA"
+      : "NUEVO REGISTRO";
+
+    $("#form-title").textContent = enabled
+      ? "Modificar una carta"
+      : "Registrar una carta";
+
+    $("#form-description").textContent = enabled
+      ? "Modifica los datos o adelanta las fechas del recorrido."
+      : "La recepción comienza automáticamente hoy. Programa las siguientes etapas.";
+
+    if (enabled) {
+      $("#read-date").removeAttribute("min");
+      $("#travel-date").removeAttribute("min");
+      $("#delivered-date").removeAttribute("min");
+    } else {
+      initializeDates();
+    }
+  }
+
+  function startEditing(token) {
+    const card = cards[token];
+
+    if (!card) {
+      setFeedback("No se encontró la carta que quieres editar.", true);
+      return;
+    }
+
+    const schedule = card.schedule || {};
+
+    editingToken = token;
+
+    $("#reference").value = card.reference || "";
+    $("#display-name").value = card.displayName || "";
+
+    $("#read-date").value = schedule.read || "";
+    $("#travel-date").value = schedule.travel || "";
+    $("#delivered-date").value = schedule.delivered || "";
+
+    setEditMode(true);
+
+    setFeedback(`Editando la carta ${card.id}.`);
+
+    $("#card-form").scrollIntoView({
+      behavior: "smooth",
+      block: "center"
+    });
+  }
+
+  function cancelEditing() {
+    if (!editingToken) return;
+
+    editingToken = null;
+
+    $("#card-form").reset();
+
+    setEditMode(false);
+
+    setFeedback("Edición cancelada.");
+  }
+
+  async function saveChanges() {
+    if (!editingToken) return;
+
+    const token = editingToken;
+    const card = cards[token];
+
+    if (!card) {
+      setFeedback("No se encontró la carta que quieres guardar.", true);
+      return;
+    }
+
+    const data = getFormData();
+
+    if (!validateDates(
+      data.readDate,
+      data.travelDate,
+      data.deliveredDate
+    )) {
+      return;
+    }
+
+    const button = $("#save-changes-button");
+    button.disabled = true;
+
+    setFeedback("Guardando cambios...");
+
+    try {
+      await db.ref(`${DATABASE_PATH}/${token}`).update({
+        reference: data.reference,
+        displayName: data.displayName,
+
+        schedule: {
+          ...(card.schedule || {}),
+          read: data.readDate,
+          travel: data.travelDate,
+          delivered: data.deliveredDate
+        }
+      });
+
+      const updatedId = card.id;
+
+      editingToken = null;
+
+      $("#card-form").reset();
+      setEditMode(false);
+
+      setFeedback(
+        `¡Cambios guardados correctamente! Carta ${updatedId}.`
+      );
+
+    } catch (error) {
+      console.error(error);
+
+      setFeedback(
+        "No se pudieron guardar los cambios. Intenta nuevamente.",
+        true
+      );
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // --------------------------------------------------
+  // RESUMEN Y LISTADO
+  // --------------------------------------------------
 
   function renderStats() {
     const activeCards = Object.values(cards)
@@ -357,6 +541,7 @@
           ${search ? "No se encontraron cartas." : "Todavía no hay cartas registradas."}
         </p>
       `;
+
       return;
     }
 
@@ -383,6 +568,16 @@
           </div>
 
           <div class="card-item-actions">
+
+            <button
+              class="secondary-button"
+              type="button"
+              data-action="edit"
+              data-token="${escapeHTML(card.token)}"
+            >
+              Editar
+            </button>
+
             <button
               class="secondary-button"
               type="button"
@@ -402,6 +597,7 @@
             >
               ${inactive ? "Desactivada" : "Desactivar"}
             </button>
+
           </div>
         </article>
       `;
@@ -412,6 +608,10 @@
     renderStats();
     renderCards();
   }
+
+  // --------------------------------------------------
+  // CÓDIGOS QR
+  // --------------------------------------------------
 
   function showQR(card) {
     const panel = $("#qr-panel");
@@ -426,6 +626,7 @@
       `${card.id}${card.displayName ? " · Para " + card.displayName : ""}`;
 
     const link = $("#qr-link");
+
     link.href = trackingURL.href;
     link.textContent = trackingURL.href;
 
@@ -468,6 +669,11 @@
       await db.ref(`${DATABASE_PATH}/${token}`).update({
         active: false
       });
+
+      if (editingToken === token) {
+        cancelEditing();
+      }
+
     } catch (error) {
       console.error(error);
       alert("No se pudo desactivar la carta.");
@@ -485,6 +691,7 @@
     }
 
     const link = document.createElement("a");
+
     link.download = `${currentQR.id}-QR.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
@@ -520,6 +727,7 @@
             text-align: center;
             padding: 40px;
           }
+
           img {
             width: 260px;
             height: 260px;
@@ -543,6 +751,10 @@
     };
   }
 
+  // --------------------------------------------------
+  // FIREBASE Y EVENTOS
+  // --------------------------------------------------
+
   function listenToDatabase() {
     const reference = db.ref(DATABASE_PATH);
 
@@ -562,24 +774,40 @@
   }
 
   function bindEvents() {
+    if (eventsBound) return;
+    eventsBound = true;
+
     $("#card-form").addEventListener("submit", registerCard);
 
     $("#card-form").addEventListener("reset", () => {
-      setTimeout(initializeDates, 0);
-      setFeedback("");
+      setTimeout(() => {
+        if (!editingToken) {
+          initializeDates();
+        }
+      }, 0);
     });
 
     $("#search-cards").addEventListener("input", renderCards);
 
+    $("#save-changes-button").addEventListener("click", saveChanges);
+
+    $("#cancel-edit-button").addEventListener("click", cancelEditing);
+
     $("#cards-list").addEventListener("click", event => {
       const button = event.target.closest("button[data-action]");
+
       if (!button) return;
 
       const token = button.dataset.token;
       const action = button.dataset.action;
 
+      if (action === "edit") {
+        startEditing(token);
+      }
+
       if (action === "qr") {
         const card = cards[token];
+
         if (card && card.active !== false) {
           showQR({ ...card, token });
         }
@@ -616,6 +844,7 @@
         initializeDates();
         bindEvents();
         listenToDatabase();
+
       } else {
         if (user) {
           auth.signOut();
@@ -626,11 +855,14 @@
           databaseListener = null;
         }
 
+        editingToken = null;
         cards = {};
+
         showProtectedPanel(false);
       }
     });
   }
 
   document.addEventListener("DOMContentLoaded", initialize);
+
 })();
