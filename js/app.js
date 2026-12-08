@@ -10,28 +10,36 @@
       dateKey: "received",
       title: "Carta recibida",
       message: "Tu carta ha llegado y está esperando su momento especial.",
-      icon: "📩"
+      icon: "📩",
+      mascot: "correo_magico_assets/mascota/recibida.png",
+      mascotAlt: "COCO sostiene una carta que acaba de recibir."
     },
     {
       id: "read",
       dateKey: "read",
       title: "Carta leída",
       message: "Tu carta ya fue leída. ¡Su mensaje ha llegado a su destino!",
-      icon: "💌"
+      icon: "💌",
+      mascot: "correo_magico_assets/mascota/leida.png",
+      mascotAlt: "COCO está leyendo tu carta."
     },
     {
       id: "traveling",
       dateKey: "travel",
       title: "En camino",
       message: "Tu carta está recorriendo su camino hacia ti.",
-      icon: "🎄"
+      icon: "🎄",
+      mascot: "correo_magico_assets/mascota/en-camino.png",
+      mascotAlt: "COCO lleva tu carta rumbo a su destino."
     },
     {
       id: "delivered",
       dateKey: "delivered",
       title: "Carta entregada",
       message: "¡Tu carta ha llegado! Esperamos que disfrutes esta sorpresa.",
-      icon: "🎁"
+      icon: "🎁",
+      mascot: "correo_magico_assets/mascota/entregada.png",
+      mascotAlt: "COCO celebra que tu carta ha sido entregada."
     }
   ];
 
@@ -111,6 +119,25 @@
     }).join("");
   }
 
+  function renderMascot(stage) {
+    const image = $("#mascot-image");
+    const container = $("#mascot-stage");
+
+    if (!image || !container) return;
+
+    image.onerror = () => {
+      console.error("No se pudo cargar la imagen de COCO:", stage.mascot);
+      container.hidden = true;
+    };
+
+    image.onload = () => {
+      container.hidden = false;
+    };
+
+    image.alt = stage.mascotAlt;
+    image.src = stage.mascot;
+  }
+
   function renderCard(card) {
     const currentIndex = getCurrentStage(card);
     const stage = stages[currentIndex];
@@ -160,6 +187,7 @@
       );
     }
 
+    renderMascot(stage);
     renderTimeline(card, currentIndex);
 
     const alert = $("#identifier-alert");
