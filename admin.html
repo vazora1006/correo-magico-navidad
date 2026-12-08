@@ -1,40 +1,312 @@
+
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#103d32">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103d32">
   <meta name="description" content="Panel de organización de Correo Mágico de Navidad.">
+
   <title>Administración | Correo Mágico de Navidad</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css"><link rel="stylesheet" href="css/admin.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script><script src="js/admin.js" defer></script>
+
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/admin.css">
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
+
+  <!-- Conexión del proyecto -->
+  <script src="js/firebase.js" defer></script>
+
+  <!-- Generador de códigos QR -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+
+  <!-- Administración -->
+  <script src="js/admin.js" defer></script>
 </head>
-<body class="admin-body"><div class="snow-layer" aria-hidden="true"></div>
-  <header class="site-header admin-header"><a class="brand" href="index.html"><img class="brand-logo" src="assets/logo/logo.svg" alt=""><span class="brand-copy"><strong>Correo Mágico</strong><small>DE NAVIDAD</small></span></a><span class="header-note">Administración del correo mágico</span></header>
+
+<body class="admin-body">
+
+  <div class="snow-layer" aria-hidden="true"></div>
+
+  <header class="site-header admin-header">
+    <a class="brand" href="index.html">
+      <img class="brand-logo" src="assets/logo/logo.svg" alt="">
+
+      <span class="brand-copy">
+        <strong>Correo Mágico</strong>
+        <small>DE NAVIDAD</small>
+      </span>
+    </a>
+
+    <span class="header-note">
+      Administración del correo mágico
+    </span>
+  </header>
+
   <main class="admin-shell">
-    <section class="admin-welcome"><p class="eyebrow">CENTRO DE OPERACIONES</p><h1>Panel de <em>administración</em></h1><p>Organiza las cartas y programa cada etapa de su recorrido.</p></section>
-    <div class="prototype-warning" role="status"><strong>Prototipo local:</strong> los datos se guardan únicamente en este navegador. El acceso todavía no está protegido y no debe publicarse como panel privado hasta integrar Firebase Authentication y Firestore.</div>
+
+    <section class="admin-welcome">
+      <p class="eyebrow">CENTRO DE OPERACIONES</p>
+
+      <h1>
+        Panel de <em>administración</em>
+      </h1>
+
+      <p>
+        Organiza las cartas y programa cada etapa de su recorrido.
+      </p>
+    </section>
+
+    <div class="prototype-warning" role="status">
+      <strong>Conexión en configuración:</strong>
+      el panel se está preparando para trabajar con Firebase.
+    </div>
+
+    <!-- RESUMEN -->
     <section class="stats-grid" aria-label="Resumen de cartas">
-      <article class="stat-card"><span>Total de cartas</span><strong id="total-count">0</strong></article><article class="stat-card"><span>Recibidas</span><strong id="received-count">0</strong></article><article class="stat-card"><span>En camino</span><strong id="traveling-count">0</strong></article><article class="stat-card"><span>Entregadas</span><strong id="delivered-count">0</strong></article>
+
+      <article class="stat-card">
+        <span>Total de cartas</span>
+        <strong id="total-count">0</strong>
+      </article>
+
+      <article class="stat-card">
+        <span>Recibidas</span>
+        <strong id="received-count">0</strong>
+      </article>
+
+      <article class="stat-card">
+        <span>En camino</span>
+        <strong id="traveling-count">0</strong>
+      </article>
+
+      <article class="stat-card">
+        <span>Entregadas</span>
+        <strong id="delivered-count">0</strong>
+      </article>
+
     </section>
+
+    <!-- REGISTRO DE CARTAS -->
     <section class="admin-panel" aria-labelledby="form-title">
-      <div class="panel-heading"><div><span class="mini-label">NUEVO REGISTRO</span><h2 id="form-title">Registrar una carta</h2><p>La recepción comienza automáticamente hoy. Programa las siguientes etapas.</p></div></div>
+
+      <div class="panel-heading">
+        <div>
+          <span class="mini-label">NUEVO REGISTRO</span>
+
+          <h2 id="form-title">
+            Registrar una carta
+          </h2>
+
+          <p>
+            La recepción comienza automáticamente hoy.
+            Programa las siguientes etapas.
+          </p>
+        </div>
+      </div>
+
       <form id="card-form" class="card-form">
-        <label>Referencia de la carta <span>(opcional)</span><input id="reference" name="reference" maxlength="60" placeholder="Ej. Carta de Navidad #1"></label>
-        <label>Nombre para el saludo <span>(opcional)</span><input id="display-name" name="displayName" maxlength="30" placeholder="Ej. Sofía"></label>
-        <div class="form-divider"><span>CALENDARIO INDIVIDUAL</span><small>La fecha de recepción se asigna al registrar.</small></div>
-        <label>Fecha de lectura<input id="read-date" type="date" required></label>
-        <label>Fecha de salida / viaje<input id="travel-date" type="date" required></label>
-        <label class="full-field">Fecha de entrega<input id="delivered-date" type="date" required></label>
-        <div class="form-actions full-field"><button class="primary-button" type="submit">＋ Registrar y generar QR</button><button class="secondary-button" type="reset" id="reset-form">Limpiar</button></div>
+
+        <label>
+          Referencia de la carta
+          <span>(opcional)</span>
+
+          <input
+            id="reference"
+            name="reference"
+            maxlength="60"
+            placeholder="Ej. Carta de Navidad #1"
+          >
+        </label>
+
+        <label>
+          Nombre para el saludo
+          <span>(opcional)</span>
+
+          <input
+            id="display-name"
+            name="displayName"
+            maxlength="30"
+            placeholder="Ej. Sofía"
+          >
+        </label>
+
+        <div class="form-divider">
+          <span>CALENDARIO INDIVIDUAL</span>
+          <small>La fecha de recepción se asigna al registrar.</small>
+        </div>
+
+        <label>
+          Fecha de lectura
+          <input id="read-date" type="date" required>
+        </label>
+
+        <label>
+          Fecha de salida / viaje
+          <input id="travel-date" type="date" required>
+        </label>
+
+        <label class="full-field">
+          Fecha de entrega
+          <input id="delivered-date" type="date" required>
+        </label>
+
+        <div class="form-actions full-field">
+
+          <button class="primary-button" type="submit">
+            ＋ Registrar y generar QR
+          </button>
+
+          <button
+            class="secondary-button"
+            type="reset"
+            id="reset-form"
+          >
+            Limpiar
+          </button>
+
+        </div>
+
       </form>
-      <p id="form-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+
+      <p
+        id="form-feedback"
+        class="form-feedback"
+        role="status"
+        aria-live="polite"
+      ></p>
+
     </section>
+
+    <!-- LISTADO -->
     <section class="admin-panel" aria-labelledby="cards-title">
-      <div class="panel-heading list-heading"><div><span class="mini-label">REGISTROS</span><h2 id="cards-title">Cartas registradas</h2></div><label class="search-label" for="search-cards">Buscar<input id="search-cards" type="search" placeholder="Código o referencia"></label></div>
-      <div id="cards-list" class="cards-list"><p class="empty-list">Todavía no hay cartas registradas.</p></div>
+
+      <div class="panel-heading list-heading">
+
+        <div>
+          <span class="mini-label">REGISTROS</span>
+          <h2 id="cards-title">Cartas registradas</h2>
+        </div>
+
+        <label class="search-label" for="search-cards">
+          Buscar
+
+          <input
+            id="search-cards"
+            type="search"
+            placeholder="Código o referencia"
+          >
+        </label>
+
+      </div>
+
+      <div id="cards-list" class="cards-list">
+        <p class="empty-list">
+          Todavía no hay cartas registradas.
+        </p>
+      </div>
+
     </section>
-    <section class="qr-panel" id="qr-panel" hidden aria-labelledby="qr-title"><div class="panel-heading"><div><span class="mini-label">CÓDIGO INDIVIDUAL</span><h2 id="qr-title">QR listo para imprimir</h2><p id="qr-description"></p></div><button id="close-qr" class="icon-button" type="button" aria-label="Cerrar código QR">×</button></div><div class="qr-content"><div id="qr-code" class="qr-code"></div><div><p class="qr-help">Este código abre el seguimiento de esta carta. En esta versión de prueba solo funcionará en el mismo navegador donde se registró.</p><a id="qr-link" class="qr-url" href="#" target="_blank" rel="noopener">Abrir seguimiento</a><div class="qr-actions"><button id="download-qr" class="primary-button" type="button">Descargar QR PNG</button><button id="print-qr" class="secondary-button" type="button">Imprimir</button></div></div></div></section>
-    <footer class="admin-footer"><a href="index.html">← Volver a la página de seguimiento</a><span>Correo Mágico de Navidad · Panel de prueba</span></footer>
+
+    <!-- CÓDIGO QR -->
+    <section
+      class="qr-panel"
+      id="qr-panel"
+      hidden
+      aria-labelledby="qr-title"
+    >
+
+      <div class="panel-heading">
+
+        <div>
+          <span class="mini-label">CÓDIGO INDIVIDUAL</span>
+
+          <h2 id="qr-title">
+            QR listo para imprimir
+          </h2>
+
+          <p id="qr-description"></p>
+        </div>
+
+        <button
+          id="close-qr"
+          class="icon-button"
+          type="button"
+          aria-label="Cerrar código QR"
+        >
+          ×
+        </button>
+
+      </div>
+
+      <div class="qr-content">
+
+        <div id="qr-code" class="qr-code"></div>
+
+        <div>
+
+          <p class="qr-help">
+            Este código abre el seguimiento individual de esta carta.
+          </p>
+
+          <a
+            id="qr-link"
+            class="qr-url"
+            href="#"
+            target="_blank"
+            rel="noopener"
+          >
+            Abrir seguimiento
+          </a>
+
+          <div class="qr-actions">
+
+            <button
+              id="download-qr"
+              class="primary-button"
+              type="button"
+            >
+              Descargar QR PNG
+            </button>
+
+            <button
+              id="print-qr"
+              class="secondary-button"
+              type="button"
+            >
+              Imprimir
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="admin-footer">
+
+      <a href="index.html">
+        ← Volver a la página de seguimiento
+      </a>
+
+      <span>
+        Correo Mágico de Navidad · Administración
+      </span>
+
+    </footer>
+
   </main>
-</body></html>
+
+</body>
+</html>
