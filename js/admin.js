@@ -25,31 +25,58 @@
     })[char]);
   }
 
-  function localDate(date = new Date()) {
+  function localDateTime(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  }
+
+  function addDaysAt(days, time = "10:00") {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
 
-    return `${year}-${month}-${day}`;
+    return `${year}-${month}-${day}T${time}`;
   }
 
-  function addDays(days) {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return localDate(date);
+  function normalizeDateTime(value) {
+    if (!value) return "";
+
+    // Compatibilidad con registros anteriores que solo guardaban fecha.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return `${value}T00:00`;
+    }
+
+    return value;
   }
 
-  function formatDate(value) {
+  function formatDateTime(value) {
     if (!value) return "Sin fecha";
 
-    const [year, month, day] = value.split("-").map(Number);
-    const date = new Date(year, month - 1, day);
+    const normalized = normalizeDateTime(value);
+    const [datePart, timePart] = normalized.split("T");
+    const [year, month, day] = datePart.split("-").map(Number);
 
-    return date.toLocaleDateString("es-MX", {
+    const date = new Date(year, month - 1, day);
+    const formattedDate = date.toLocaleDateString("es-MX", {
       day: "numeric",
       month: "long",
       year: "numeric"
     });
+
+    // En registros antiguos se conserva la presentación de solo fecha.
+    if (!String(value).includes("T")) {
+      return formattedDate;
+    }
+
+    return `${formattedDate} · ${timePart}`;
   }
 
   function generateToken() {
@@ -66,18 +93,27 @@
   }
 
   function currentStage(card) {
-    const today = localDate();
+    const now = localDateTime();
     const schedule = card.schedule || {};
 
-    if (schedule.delivered && today >= schedule.delivered) {
+    if (
+      schedule.delivered &&
+      now >= normalizeDateTime(schedule.delivered)
+    ) {
       return "delivered";
     }
 
-    if (schedule.travel && today >= schedule.travel) {
+    if (
+      schedule.travel &&
+      now >= normalizeDateTime(schedule.travel)
+    ) {
       return "traveling";
     }
 
-    if (schedule.read && today >= schedule.read) {
+    if (
+      schedule.read &&
+      now >= normalizeDateTime(schedule.read)
+    ) {
       return "read";
     }
 
@@ -101,24 +137,30 @@
   }
 
   function initializeDates() {
-    $("#read-date").value = addDays(2);
-    $("#travel-date").value = addDays(4);
-    $("#delivered-date").value = addDays(7);
+    $("#read-date").value = addDaysAt(2, "10:00");
+    $("#travel-date").value = addDaysAt(4, "10:00");
+    $("#delivered-date").value = addDaysAt(7, "10:00");
 
-    $("#read-date").min = localDate();
-    $("#travel-date").min = localDate();
-    $("#delivered-date").min = localDate();
+    const minimum = localDateTime();
+
+    $("#read-date").min = minimum;
+    $("#travel-date").min = minimum;
+    $("#delivered-date").min = minimum;
   }
 
   function validateDates(readDate, travelDate, deliveredDate) {
     if (!readDate || !travelDate || !deliveredDate) {
-      setFeedback("Completa todas las fechas.", true);
+      setFeedback("Completa todas las fechas y horas.", true);
       return false;
     }
 
-    if (!(readDate <= travelDate && travelDate <= deliveredDate)) {
+    const read = normalizeDateTime(readDate);
+    const travel = normalizeDateTime(travelDate);
+    const delivered = normalizeDateTime(deliveredDate);
+
+    if (!(read <= travel && travel <= delivered)) {
       setFeedback(
-        "Las fechas deben seguir este orden: lectura, viaje y entrega.",
+        "Las fechas y horas deben seguir este orden: lectura, viaje y entrega.",
         true
       );
 
@@ -325,7 +367,7 @@
         createdAt: Date.now(),
 
         schedule: {
-          received: localDate(),
+          received: localDateTime(),
           read: data.readDate,
           travel: data.travelDate,
           delivered: data.deliveredDate
@@ -401,9 +443,9 @@
     $("#reference").value = card.reference || "";
     $("#display-name").value = card.displayName || "";
 
-    $("#read-date").value = schedule.read || "";
-    $("#travel-date").value = schedule.travel || "";
-    $("#delivered-date").value = schedule.delivered || "";
+    $("#read-date").value = normalizeDateTime(schedule.read);
+    $("#travel-date").value = normalizeDateTime(schedule.travel);
+    $("#delivered-date").value = normalizeDateTime(schedule.delivered);
 
     setEditMode(true);
 
