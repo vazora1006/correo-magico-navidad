@@ -4,6 +4,7 @@
 
   const ADMIN_UID = "4gL25ZcoOTQXfjILwlgXWeJjCk12";
   const DATABASE_PATH = "cartas";
+  const QR_TEMPLATE_PATH = "correo_magico_assets/qr/plantilla-qr-correo-magico.png";
 
   let auth;
   let db;
@@ -13,10 +14,10 @@
   let editingToken = null;
   let eventsBound = false;
 
-  const $ = (selector) => document.querySelector(selector);
+  const $ = selector => document.querySelector(selector);
 
   function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
       "&": "&amp;",
       "<": "&lt;",
       ">": "&gt;",
@@ -24,6 +25,10 @@
       "'": "&#039;"
     })[char]);
   }
+
+  // --------------------------------------------------
+  // FECHAS Y HORAS
+  // --------------------------------------------------
 
   function localDateTime(date = new Date()) {
     const year = date.getFullYear();
@@ -49,7 +54,6 @@
   function normalizeDateTime(value) {
     if (!value) return "";
 
-    // Compatibilidad con registros anteriores que solo guardaban fecha.
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
       return `${value}T00:00`;
     }
@@ -65,13 +69,13 @@
     const [year, month, day] = datePart.split("-").map(Number);
 
     const date = new Date(year, month - 1, day);
+
     const formattedDate = date.toLocaleDateString("es-MX", {
       day: "numeric",
       month: "long",
       year: "numeric"
     });
 
-    // En registros antiguos se conserva la presentación de solo fecha.
     if (!String(value).includes("T")) {
       return formattedDate;
     }
@@ -96,24 +100,15 @@
     const now = localDateTime();
     const schedule = card.schedule || {};
 
-    if (
-      schedule.delivered &&
-      now >= normalizeDateTime(schedule.delivered)
-    ) {
+    if (schedule.delivered && now >= normalizeDateTime(schedule.delivered)) {
       return "delivered";
     }
 
-    if (
-      schedule.travel &&
-      now >= normalizeDateTime(schedule.travel)
-    ) {
+    if (schedule.travel && now >= normalizeDateTime(schedule.travel)) {
       return "traveling";
     }
 
-    if (
-      schedule.read &&
-      now >= normalizeDateTime(schedule.read)
-    ) {
+    if (schedule.read && now >= normalizeDateTime(schedule.read)) {
       return "read";
     }
 
@@ -297,10 +292,7 @@
     button.disabled = true;
 
     try {
-      const result = await auth.signInWithEmailAndPassword(
-        email,
-        password
-      );
+      const result = await auth.signInWithEmailAndPassword(email, password);
 
       if (result.user.uid !== ADMIN_UID) {
         await auth.signOut();
@@ -342,11 +334,7 @@
 
     const data = getFormData();
 
-    if (!validateDates(
-      data.readDate,
-      data.travelDate,
-      data.deliveredDate
-    )) {
+    if (!validateDates(data.readDate, data.travelDate, data.deliveredDate)) {
       return;
     }
 
@@ -482,11 +470,7 @@
 
     const data = getFormData();
 
-    if (!validateDates(
-      data.readDate,
-      data.travelDate,
-      data.deliveredDate
-    )) {
+    if (!validateDates(data.readDate, data.travelDate, data.deliveredDate)) {
       return;
     }
 
@@ -652,7 +636,7 @@
   }
 
   // --------------------------------------------------
-  // CÓDIGOS QR
+  // CÓDIGOS QR CON PLANTILLA
   // --------------------------------------------------
 
   function showQR(card) {
@@ -674,26 +658,88 @@
 
     currentQR = null;
 
-    new QRCode(qrContainer, {
+    // Generar el QR real de esta carta.
+    const qrSource = document.createElement("div");
+
+    qrSource.style.position = "fixed";
+    qrSource.style.left = "-10000px";
+    qrSource.style.top = "0";
+
+    document.body.appendChild(qrSource);
+
+    new QRCode(qrSource, {
       text: trackingURL.href,
-      width: 220,
-      height: 220,
-      colorDark: "#103d32",
+      width: 280,
+      height: 280,
+      colorDark: "#000000",
       colorLight: "#ffffff",
       correctLevel: QRCode.CorrectLevel.H
     });
 
-    panel.hidden = false;
+    const qrCanvas = qrSource.querySelector("canvas");
 
-    currentQR = {
-      id: card.id,
-      container: qrContainer
+    if (!qrCanvas) {
+      qrSource.remove();
+      alert("No se pudo generar el código QR.");
+      return;
+    }
+
+    // Cargar la plantilla de COCO.
+    const template = new Image();
+
+    template.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 648;
+      canvas.height = 996;
+
+      const context = canvas.getContext("2d");
+
+      // Fondo de la tarjeta.
+      context.drawImage(template, 0, 0, 648, 996);
+
+      // Colocar el QR real dentro del marco.
+      context.fillStyle = "#ffffff";
+      context.fillRect(210, 380, 284, 284);
+
+      context.drawImage(qrCanvas, 212, 382, 280, 280);
+
+      // Sustituir el código de ejemplo por el identificador real.
+      context.fillStyle = "#f4e5c6";
+      context.fillRect(332, 748, 256, 43);
+
+      context.fillStyle = "#392315";
+      context.font = "bold 29px Georgia";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(card.id, 460, 770, 250);
+
+      // Mostrar la tarjeta terminada.
+      qrContainer.innerHTML = "";
+      qrContainer.appendChild(canvas);
+
+      currentQR = {
+        id: card.id,
+        canvas: canvas
+      };
+
+      qrSource.remove();
+
+      panel.hidden = false;
+
+      panel.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
     };
 
-    panel.scrollIntoView({
-      behavior: "smooth",
-      block: "center"
-    });
+    template.onerror = () => {
+      qrSource.remove();
+      alert("No se pudo cargar la plantilla de COCO. Revisa la ruta del archivo.");
+    };
+
+    template.src = QR_TEMPLATE_PATH;
+
+    panel.hidden = false;
   }
 
   async function deactivateCard(token) {
@@ -722,34 +768,34 @@
     }
   }
 
+  // --------------------------------------------------
+  // DESCARGAR QR
+  // --------------------------------------------------
+
   function downloadQR() {
-    if (!currentQR) return;
-
-    const canvas = currentQR.container.querySelector("canvas");
-
-    if (!canvas) {
+    if (!currentQR || !currentQR.canvas) {
       alert("El código QR todavía se está generando. Intenta nuevamente.");
       return;
     }
 
     const link = document.createElement("a");
 
-    link.download = `${currentQR.id}-QR.png`;
-    link.href = canvas.toDataURL("image/png");
+    link.download = `${currentQR.id}-Correo-Magico.png`;
+    link.href = currentQR.canvas.toDataURL("image/png");
     link.click();
   }
 
+  // --------------------------------------------------
+  // IMPRIMIR QR
+  // --------------------------------------------------
+
   function printQR() {
-    if (!currentQR) return;
-
-    const canvas = currentQR.container.querySelector("canvas");
-
-    if (!canvas) {
+    if (!currentQR || !currentQR.canvas) {
       alert("El código QR todavía se está generando. Intenta nuevamente.");
       return;
     }
 
-    const image = canvas.toDataURL("image/png");
+    const image = currentQR.canvas.toDataURL("image/png");
     const printWindow = window.open("", "_blank");
 
     if (!printWindow) {
@@ -765,32 +811,46 @@
         <title>${escapeHTML(currentQR.id)}</title>
         <style>
           body {
-            font-family: Arial, sans-serif;
-            text-align: center;
-            padding: 40px;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            box-sizing: border-box;
           }
 
           img {
-            width: 260px;
-            height: 260px;
+            display: block;
+            width: min(100%, 420px);
+            height: auto;
+          }
+
+          @media print {
+            body {
+              padding: 0;
+              min-height: auto;
+            }
+
+            img {
+              width: 100%;
+              max-width: 420px;
+            }
           }
         </style>
       </head>
       <body>
-        <h2>Correo Mágico de Navidad</h2>
-        <p>${escapeHTML(currentQR.id)}</p>
-        <img src="${image}" alt="Código QR">
-        <p>Escanea para consultar el seguimiento de tu carta.</p>
+        <img src="${image}" alt="Código QR de Correo Mágico">
+        <script>
+          window.onload = () => {
+            window.print();
+          };
+        <\/script>
       </body>
       </html>
     `);
 
     printWindow.document.close();
-    printWindow.focus();
-
-    printWindow.onload = () => {
-      printWindow.print();
-    };
   }
 
   // --------------------------------------------------
