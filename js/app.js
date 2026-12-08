@@ -43,62 +43,38 @@
     }
   ];
 
-  // Fecha y hora local: YYYY-MM-DDTHH:mm
-  function localDateTime() {
+  function localDate() {
     const date = new Date();
 
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = String(date.getDate()).padStart(2, "0");
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
 
-    return `${year}-${month}-${day}T${hours}:${minutes}`;
+    return `${year}-${month}-${day}`;
   }
 
-  function formatDateTime(value) {
+  function formatDate(value) {
     if (!value) return "Pendiente";
 
-    // Compatible con registros antiguos que solo guardan YYYY-MM-DD
-    const match = String(value).match(
-      /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/
+    const [year, month, day] = value.split("-").map(Number);
+
+    return new Date(year, month - 1, day).toLocaleDateString(
+      "es-MX",
+      {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }
     );
-
-    if (!match) return "Fecha no disponible";
-
-    const [, year, month, day, hours, minutes] = match;
-
-    const date = new Date(
-      Number(year),
-      Number(month) - 1,
-      Number(day)
-    );
-
-    const formattedDate = date.toLocaleDateString("es-MX", {
-      day: "numeric",
-      month: "long",
-      year: "numeric"
-    });
-
-    // Los registros antiguos se muestran solo con fecha
-    if (hours === undefined || minutes === undefined) {
-      return formattedDate;
-    }
-
-    const formattedTime = `${hours}:${minutes}`;
-
-    return `${formattedDate} · ${formattedTime}`;
   }
 
   function getCurrentStage(card) {
-    const now = localDateTime();
+    const today = localDate();
     const schedule = card.schedule || {};
 
-    // Las fechas antiguas YYYY-MM-DD siguen funcionando:
-    // se consideran efectivas desde las 00:00 de ese día.
-    if (schedule.delivered && now >= schedule.delivered) return 3;
-    if (schedule.travel && now >= schedule.travel) return 2;
-    if (schedule.read && now >= schedule.read) return 1;
+    if (schedule.delivered && today >= schedule.delivered) return 3;
+    if (schedule.travel && today >= schedule.travel) return 2;
+    if (schedule.read && today >= schedule.read) return 1;
 
     return 0;
   }
@@ -124,6 +100,7 @@
     timeline.innerHTML = stages.map((stage, index) => {
       const complete = index <= currentIndex;
       const current = index === currentIndex;
+
       const date = card.schedule?.[stage.dateKey];
 
       return `
@@ -134,7 +111,7 @@
 
           <div class="timeline-label">
             <strong>${stage.title}</strong>
-            <span>${formatDateTime(date)}</span>
+            <span>${formatDate(date)}</span>
             ${current ? "<small>Etapa actual</small>" : ""}
           </div>
         </li>
@@ -205,7 +182,7 @@
     }
 
     if (updatedDate) {
-      updatedDate.textContent = formatDateTime(
+      updatedDate.textContent = formatDate(
         card.schedule?.[stage.dateKey]
       );
     }
