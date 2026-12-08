@@ -1,0 +1,16 @@
+CORREO MÁGICO DE NAVIDAD — RECURSOS GRÁFICOS
+
+mascota/
+  recibida.png
+  leida.png
+  en-camino.png
+  entregada.png
+
+marca/
+  logo-el-coco-original.png
+  cocodrilo-referencia-original.png
+
+Las cuatro escenas de mascota son recortes de la propuesta visual generada.
+El logo y la referencia del cocodrilo se conservaron desde los archivos originales.
+El QR de la propuesta visual NO se debe usar: el sitio debe seguir generando
+un QR real e individual con el token de Firebase de cada carta.
